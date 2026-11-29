@@ -1,0 +1,11 @@
+import {readFile} from "node:fs/promises";
+const J=JSON.parse(await readFile("nufe-insurance/data/cards.json","utf8"));
+const C=J.cards;
+const withSrc=C.filter(c=>c.src).length, replaced=C.filter(c=>c.oldAnswer).length;
+console.log("cards",C.length,"withSrc",withSrc,"replaced",replaced);
+console.log("-- replaced samples:");
+C.filter(c=>c.oldAnswer).slice(0,5).forEach(c=>console.log(" Q:",c.q,"\n  NEW:",(c.answer[0]||"").slice(0,90),"\n  OLD:",(c.oldAnswer[0]||"").slice(0,60),"\n  SRC:",c.srcText));
+console.log("-- src samples (non-replaced):");
+C.filter(c=>c.src && !c.oldAnswer).slice(0,4).forEach(c=>console.log(" ",c.deck,c.q.slice(0,20),"|",c.srcText));
+console.log("-- yuanwen samples:");
+C.filter(c=>c.deck==="yuanwen").slice(0,6).forEach(c=>console.log(" ",c.q,"=>",(c.answer[0]||"").slice(0,80),"|",c.srcText));

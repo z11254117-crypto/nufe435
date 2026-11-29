@@ -350,6 +350,261 @@ try {
   BOOKMETA = { files: BOOKS.map(function (b) { return { id: b.id, name: b.name, file: b.file, pages: b.pages, role: b.role, note: b.note, chapters: b.chapters.length }; }), note: "三份 PDF 原文的文字提取版；金融学（第二版）为主，第三版为补充；仅供私人复习，请勿外传。" };
 } catch (e) { BOOKS = []; }
 
+
+// ---------- 2.96 卡片 ↔ 三份 PDF 原文：来源标记、名解替换、自动摘要卡 ----------
+const PDF_SUN = { 1: 0, 2: 1, 3: 2, 4: 4, 5: 5, 6: 6, 7: 7, 8: 8, 9: 9, 10: 10, 11: 11, 12: 12, 13: 13, 14: 14, 15: 15, 16: 16, 17: 1, 18: 5, 19: 17, 20: 18, 21: 19, 22: 20, 23: 21, 24: 22 };
+const PDF_HUANG = { 1: [1, 1], 2: [3, 3], 3: [4, 4], 4: [2, 2], 5: [6, 6], 6: [7, 7], 7: [8, 8], 8: [9, 9], 9: [9, 9], 10: [9, 9], 11: [12, 11], 12: [13, 13], 13: [15, 15], 14: [16, 16], 15: [14, 14], 16: [18, 18], 17: [19, 19], 18: [-1, 20] };
+function pdfBook(id) { return BOOKS.filter(function (b) { return b.id === id; })[0]; }
+function secIndexOf(bk, ci, text, q) {
+  var ch = bk && bk.chapters[ci]; if (!ch) return { ci: -1, si: -1 };
+  var best = -1, bestScore = 0;
+  ch.sections.forEach(function (s, si) {
+    var sc = 0;
+    if (q && s.text.indexOf(q) >= 0) sc += 100 + Math.min(40, s.text.split(q).length);
+    if (q) for (var i = 0; i + 1 < q.length; i++) { var g = q.slice(i, i + 2); if (s.text.indexOf(g) >= 0) sc += 1; }
+    if (sc > bestScore) { bestScore = sc; best = si; }
+  });
+  return { ci: ci, si: best, score: bestScore };
+}
+function srcLabel(book, ci, si) {
+  var bk = pdfBook(book); if (!bk) return "";
+  var ch = bk.chapters[ci]; if (!ch) return "";
+  var sec = ch.sections[si] || {};
+  return bk.name + " · " + ch.label + " " + ch.title + (sec.label ? " " + sec.label + (sec.title && sec.title !== ch.title ? sec.title : "") : "") + " · P" + (sec.from || ch.from);
+}
+function findQuote(bk, ci, si, term) {
+  var ch = bk.chapters[ci]; if (!ch) return null;
+  var pools = [];
+  if (ch.sections[si]) pools.push(ch.sections[si].text);
+  ch.sections.forEach(function (s) { if (s.text !== pools[0]) pools.push(s.text); });
+  for (var i = 0; i < pools.length; i++) {
+    var lines = pools[i].split("\n");
+    for (var j = 0; j < lines.length; j++) {
+      var ln = lines[j].trim();
+      if (!ln || ln.length < 12 || ln.indexOf(term) < 0) continue;
+      var cut = ln.split(/(?<=[。；])/)[0];
+      if (cut.length > 40 && cut.length <= 180) return cut;
+      if (ln.length >= 20 && ln.length <= 180) return ln;
+    }
+  }
+  return null;
+}
+const auto = [];
+const autoSeen = new Set();
+cards.forEach(function (c) { if (c.deck === "mingci" || c.deck === "jianda" || c.deck === "lunshu") autoSeen.add(c.q.replace(/\s/g, "")); });
+["ins", "fin2", "fin3"].forEach(function (bid) {
+  const bk = pdfBook(bid); if (!bk) return;
+  bk.chapters.forEach(function (ch, ci) {
+    ch.sections.forEach(function (sec, si) {
+      if (auto.length >= 260) return;
+      const re = /([\u4e00-\u9fa5]{2,12})(?:是指|指的是)([^。；\n]{10,120})/g;
+      let m, n = 0;
+      while ((m = re.exec(sec.text)) && n < 3) {
+        let term = m[1].replace(/^(所谓|因此|所以|其中|并且|而且|但是|如果|所谓之|这就是|这是)/, "");
+        const def = (m[1] + "：" + m[2].trim());
+        if (term.length < 2 || def.length < 16) continue;
+        const key = term.replace(/\s/g, "");
+        if (autoSeen.has(key)) continue;
+        autoSeen.add(key); n++;
+        auto.push({ id: "a" + auto.length, deck: "yuanwen", chapter: ch.label + " " + ch.title, type: "原文考点",
+          q: term, answer: [def.length > 150 ? def.slice(0, 150) : def], detail: "原文表述：" + m[0].slice(0, 200) + "（" + srcLabel(bid, ci, si) + "）",
+          src: { b: bid, ci: ci, si: si }, srcText: srcLabel(bid, ci, si), area: bid === "ins" ? "bao" : "jin" });
+      }
+    });
+  });
+});
+for (const c of auto) cards.push(c);
+// 已挂教材章的卡片：补原文来源；名解用原文表述替换
+for (const c of cards) {
+  if (!c.book || !c.bn) continue;
+  let bid = "", ci = -1, alt = null;
+  if (c.book === "sun") { bid = "ins"; ci = PDF_SUN[c.bn] != null ? PDF_SUN[c.bn] : -1; }
+  else { const pair = PDF_HUANG[c.bn]; if (pair) { bid = "fin2"; ci = pair[0]; if (pair[1] >= 0) alt = { b: "fin3", ci: pair[1] }; } }
+  if (ci < 0) continue;
+  const bk = pdfBook(bid); if (!bk || !bk.chapters[ci]) continue;
+  const hit = secIndexOf(bk, ci, c.q);
+  c.src = { b: bid, ci: ci, si: hit.si };
+  c.srcText = srcLabel(bid, ci, hit.si) + (alt ? ("（参：" + pdfBook("fin3").chapters[alt.ci].label + "）") : "");
+  if (c.deck === "mingci" && hit.si >= 0) {
+    const q = findQuote(bk, ci, hit.si, c.q);
+    if (q) { c.oldAnswer = c.answer; c.answer = [q]; c.srcQuote = q; }
+  }
+}
+
+
+// ---------- 2.97 修正：按原文全局定位定义句与来源，清理自动卡词条 ----------
+for (const c of cards) {
+  if (c.deck === "yuanwen") {
+    let t = c.q;
+    if (t.length >= 4 && t.slice(0, t.length / 2) === t.slice(t.length / 2)) t = t.slice(0, t.length / 2);
+    t = t.replace(/(特点|概念|含义|定义)$/, "");
+    c.q = t;
+    if (c.answer && c.answer[0]) c.answer[0] = c.answer[0].replace(/^[^：]{2,}：/, t + "：");
+  }
+}
+{
+  const LINE = [];
+  BOOKS.forEach(function (bk) {
+    bk.chapters.forEach(function (ch, ci) {
+      ch.sections.forEach(function (sec, si) {
+        sec.text.split("\n").forEach(function (ln) {
+          const t = ln.trim();
+          if (t.length >= 8 && t.length <= 220) LINE.push({ b: bk.id, ci: ci, si: si, p: sec.from, line: t });
+        });
+      });
+    });
+  });
+  function scoreLine(it, q) {
+    const ln = it.line;
+    if (ln.indexOf(q) < 0) return -1;
+    let sc = 0;
+    if (/是指|指的是|所谓/.test(ln)) sc += 24;
+    if (/是[^,。]{1,8}[,。；]/.test(ln)) sc += 6;
+    const pos = ln.indexOf(q);
+    if (pos <= 8) sc += 16; else if (pos <= 24) sc += 6;
+    if (ln.length >= 18 && ln.length <= 150) sc += 10;
+    if (/[。；]$/.test(ln)) sc += 4;
+    if (ln.indexOf("复习") >= 0 || ln.indexOf("考点") >= 0) sc -= 10;
+    return sc;
+  }
+  function bestLine(q, bookId) {
+    let best = null, bestSc = 12;
+    LINE.forEach(function (it) {
+      if (bookId && it.b !== bookId) return;
+      const sc = scoreLine(it, q);
+      if (sc > bestSc) { bestSc = sc; best = it; }
+    });
+    return best;
+  }
+  function bestSection(q, bookId) {
+    const bk = BOOKS.filter(function (b) { return b.id === bookId; })[0];
+    if (!bk) return null;
+    let best = null, bestSc = 2;
+    bk.chapters.forEach(function (ch, ci) {
+      ch.sections.forEach(function (sec, si) {
+        let sc = 0;
+        const t = sec.text;
+        if (t.indexOf(q) >= 0) sc += 40;
+        for (let i = 0; i + 1 < q.length; i++) { if (t.indexOf(q.slice(i, i + 2)) >= 0) sc += 1; }
+        if (sc > bestSc) { bestSc = sc; best = { b: bk.id, ci: ci, si: si, p: sec.from }; }
+      });
+    });
+    return best;
+  }
+  function cutQuote(ln, q) {
+    let s = ln;
+    const i = s.indexOf(q);
+    if (i > 0) s = s.slice(i);
+    const m = s.match(/^(.{8,180}?[。；])/);
+    if (m) s = m[1];
+    return s.length > 180 ? s.slice(0, 180) : s;
+  }
+  for (const c of cards) {
+    if (c.deck === "yuanwen") continue;
+    let target = "";
+    if (c.book === "sun") target = "ins";
+    else if (c.book === "huang") target = "fin2";
+    if (c.deck === "mingci") {
+      const hit = bestLine(c.q, target) || bestLine(c.q, target === "ins" ? "fin2" : "ins");
+      if (hit) {
+        const bk = BOOKS.filter(function (b) { return b.id === hit.b; })[0];
+        c.src = { b: hit.b, ci: hit.ci, si: hit.si };
+        c.srcText = srcLabel(hit.b, hit.ci, hit.si);
+        c.oldAnswer = c.oldAnswer || c.answer;
+        c.answer = [cutQuote(hit.line, c.q)];
+        c.srcQuote = c.answer[0];
+        continue;
+      }
+    }
+    if (target) {
+      const sec = bestSection(c.q + " " + (c.answer || []).join(" "), target);
+      if (sec) { c.src = { b: sec.b, ci: sec.ci, si: sec.si }; c.srcText = srcLabel(sec.b, sec.ci, sec.si); }
+    }
+  }
+}
+
+
+// ---------- 2.98 修正二：名解只接受高置信定义句；恢复被误替换的答案 ----------
+{
+  const LINE = [];
+  BOOKS.forEach(function (bk) {
+    bk.chapters.forEach(function (ch, ci) {
+      ch.sections.forEach(function (sec, si) {
+        sec.text.split("\n").forEach(function (ln) {
+          const t = ln.trim();
+          if (t.length >= 10) LINE.push({ b: bk.id, ci: ci, si: si, line: t });
+        });
+      });
+    });
+  });
+  function strictHit(q, bookId) {
+    let best = null, bestSc = 0;
+    const pat = /^(是指|指的是|是|：|——|，是指)/;
+    LINE.forEach(function (it) {
+      if (bookId && it.b !== bookId) return;
+      const ln = it.line;
+      const pos = ln.indexOf(q);
+      if (pos < 0 || pos > 15) return;
+      const after = ln.slice(pos + q.length, pos + q.length + 4);
+      const strong = pat.test(after);
+      let sc = 0;
+      if (strong) sc += 50;
+      if (pos <= 5) sc += 10;
+      if (ln.length >= 18 && ln.length <= 150) sc += 10;
+      if (ln.indexOf("复习") >= 0) sc -= 20;
+      if (!strong) sc = Math.min(sc, 20);
+      if (sc > bestSc) { bestSc = sc; best = it; }
+    });
+    return bestSc >= 50 ? best : null;
+  }
+  function anyLine(q, bookId) {
+    for (const it of LINE) {
+      if (bookId && it.b !== bookId) continue;
+      if (it.line.indexOf(q) >= 0 && it.line.length >= 10 && it.line.length <= 200) return it;
+    }
+    return null;
+  }
+  function sentence(ln, q) {
+    let s = ln.slice(Math.max(0, ln.indexOf(q)));
+    const m = s.match(/^(.{10,170}?[。；])/);
+    if (m) s = m[1];
+    return s.replace(/[；,]$/, "。").slice(0, 170);
+  }
+  for (const c of cards) {
+    if (c.deck !== "mingci") continue;
+    if (c.oldAnswer) { c.answer = c.oldAnswer; delete c.oldAnswer; delete c.srcQuote; }
+    const target = c.book === "huang" ? "fin2" : (c.book === "sun" ? "ins" : "");
+    const hit = strictHit(c.q, target) || strictHit(c.q, target === "ins" ? "fin2" : "ins");
+    if (hit) {
+      c.oldAnswer = c.answer;
+      c.answer = [sentence(hit.line, c.q)];
+      c.src = { b: hit.b, ci: hit.ci, si: hit.si };
+      c.srcText = srcLabel(hit.b, hit.ci, hit.si);
+      c.srcQuote = c.answer[0];
+    } else {
+      const any = anyLine(c.q, target) || anyLine(c.q, target === "ins" ? "fin2" : "ins");
+      if (any) { c.src = { b: any.b, ci: any.ci, si: any.si }; c.srcText = srcLabel(any.b, any.ci, any.si); }
+    }
+  }
+  // 自动卡词条清理 + 去重
+  const seenQ = new Set();
+  const kept = [];
+  for (const c of cards) {
+    if (c.deck !== "yuanwen") { kept.push(c); continue; }
+    let t = c.q;
+    t = t.replace(/(特点|概念|含义|定义)$/, "");
+    if (t.length >= 4 && t.slice(0, t.length / 2) === t.slice(t.length / 2)) t = t.slice(0, t.length / 2);
+    if (t.length >= 4 && t.slice(0, t.length / 2) === t.slice(t.length / 2)) t = t.slice(0, t.length / 2);
+    c.q = t;
+    if (c.answer && c.answer[0]) c.answer[0] = c.answer[0].replace(/^[^：]{2,16}：/, t + "：");
+    const k = t.replace(/\s/g, "");
+    if (seenQ.has(k)) continue;
+    seenQ.add(k); kept.push(c);
+  }
+  cards.length = 0;
+  cards.push.apply(cards, kept);
+}
+
 // ---------- 3. 输出 ----------
 const DECK_META = {
   mingci: { title: "名词解释", desc: "100 条高频名解，4 分/题" },
@@ -361,13 +616,14 @@ const DECK_META = {
   jinrong:{ title: "金融学", desc: "黄达教材高频点" },
   zhenti: { title: "历年真题", desc: "2011/2012 原卷 + 回忆版" },
   gongshi: { title: "公式速记", desc: "口算 / 通勤速刷" },
+  yuanwen: { title: "原文考点", desc: "三份 PDF 自动摘要卡" },
   fushi:  { title: "复试面试", desc: "面试题自测" },
 };
 const decks = Object.entries(DECK_META).map(([id, m]) => ({
   id, title: m.title, desc: m.desc, count: cards.filter((c) => c.deck === id).length,
 }));
 
-const META = { appName: "南财保险 · 435", subtitle: "南京财经大学 0255 保险专硕", version: "1.4.0", builtAt: new Date().toISOString().slice(0, 10), decks, parts, books: bookStats, cardCount: cards.length, sectionCount: sections.length };
+const META = { appName: "南财保险 · 435", subtitle: "南京财经大学 0255 保险专硕", version: "1.5.0", builtAt: new Date().toISOString().slice(0, 10), decks, parts, books: bookStats, cardCount: cards.length, sectionCount: sections.length };
 
 await mkdir(OUT_JSON, { recursive: true });
 await mkdir(APP_JS, { recursive: true });

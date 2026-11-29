@@ -8,16 +8,18 @@ var DECK = {};
 META.decks.forEach(function (d) { DECK[d.id] = d; });
 var CARD_BY_ID = {};
 CARDS.forEach(function (c) { CARD_BY_ID[c.id] = c; });
+var BOOK_IX = {};
+BOOKS.forEach(function (b, i) { BOOK_IX[b.id] = i; });
 
 var store = load();
 
 function load() {
-  var base = { marks: {}, deck: DECK_ORDER[0], idx: 0, pos: {}, order: "seq", queue: [], theme: "auto", fs: 1, lastSection: 0, updated: 0 };
+  var base = { marks: {}, deck: DECK_ORDER[0], idx: 0, pos: {}, order: "seq", queue: [], theme: "auto", fs: 1, lastSection: 0, updated: 0, bookmarks: {}, notes: {} };
   try {
     var raw = localStorage.getItem(KEY);
     if (!raw) return base;
     var o = JSON.parse(raw);
-    var merged = Object.assign(base, o, { marks: o.marks || {}, pos: o.pos || {} });
+    var merged = Object.assign(base, o, { marks: o.marks || {}, pos: o.pos || {}, bookmarks: o.bookmarks || {}, notes: o.notes || {} });
     merged.idx = merged.pos[merged.deck] || 0;
     return merged;
   } catch (e) { return base; }
@@ -116,7 +118,7 @@ var el = {};
  "examHome","examSession","examResult","startFull","startQuick","examHistory","examHistoryCount","examTimer","examCount","examSheetBtn","examSubmit","examTag","examPts","examQ","examPrev","examNext","examSheet","scoreNum","resultMeta","resultBody","resultDone",
  "drillBar","drillTitle","drillExit","readerDrill","viewBooks","bookList","bookNote",
  "libHome","libBooks","libNote","libChapters","libBack","libBookName","libChapterList",
- "viewLibrary","viewBookreader","bkBack","bkPos","bkCards","bkPrev","bkNext","bkBody","examPauseBtn","examPause","examResume","examReview","wrongChapters","wrongCount"].forEach(function (id) {
+ "viewLibrary","viewBookreader","bkBack","bkPos","bkCards","bkPrev","bkNext","bkBody","cardSrcBtn","bmList","bmCount","examPauseBtn","examPause","examResume","examReview","wrongChapters","wrongCount"].forEach(function (id) {
   el[id] = document.getElementById(id);
 });
 el.viewStudy = document.getElementById("view-study");
@@ -247,6 +249,14 @@ function renderCard() {
   var bookBadge = c.book ? ((c.book === "sun" ? "孙" : "黄") + "·第" + c.bn + "章") : "";
   el.cardFreq.textContent = yrs || bookBadge;
   el.cardFreq.hidden = !(yrs || bookBadge);
+  var srcBi = c.src ? BOOK_IX[c.src.b] : undefined;
+  var srcOk = srcBi != null && BOOKS[srcBi] && BOOKS[srcBi].chapters[c.src.ci];
+  el.cardSrcBtn.hidden = !srcOk;
+  if (srcOk) {
+    var pm = String(c.srcText || "").match(/P\d+/);
+    el.cardSrcBtn.textContent = "📖 " + (BOOKS[srcBi].name.replace(/（.*?）/g, "").slice(0, 4) + (pm ? " " + pm[0] : "原文"));
+    el.cardSrcBtn.onclick = function (e) { e.stopPropagation(); openBookChapter(srcBi, c.src.ci, c.src.si, c.srcQuote); };
+  }
   el.cardQ.textContent = c.q;
   var ansHtml = "";
   if (c.answer && c.answer.length) {
@@ -257,8 +267,11 @@ function renderCard() {
   }
   el.cardAns.innerHTML = ansHtml;
   var det = "";
-  if (c.detail && c.answer && c.answer.length) {
-    det = "<details><summary>详解 / 完整答法</summary>" + md(c.detail) + "</details>";
+  var extra = "";
+  if (c.srcText) extra += "<div class='srcline'>原文出处：" + esc(c.srcText) + "</div>";
+  if (c.oldAnswer && c.oldAnswer.length) extra += "<div class='srcline'>资料表述：" + esc(c.oldAnswer.join(" / ")) + "</div>";
+  if ((c.detail && c.answer && c.answer.length) || extra) {
+    det = "<details" + (c.oldAnswer || !c.detail ? " open" : "") + "><summary>详解 / 原文对照</summary>" + extra + (c.detail ? md(c.detail) : "") + "</details>";
   }
   el.cardDetail.innerHTML = det;
   el.cardAns.hidden = true; el.cardDetail.hidden = true;
@@ -375,15 +388,69 @@ function matchBookCards(title) {
   }
   return null;
 }
-function openBookChapter(bi, ci) {
-  var b = BOOKS[bi], c = b.chapters[ci];
-  if (!b || !c) return;
+function secKey(b, ci, si) { return b + ":" + ci + ":" + si; }
+function secCards(b, ci, si) {
+  return CARDS.filter(function (c) { return c.src && c.src.b === b && c.src.ci === ci && (si == null || c.src.si === si); });
+}
+function chapterText(c) { return c.sections.map(function (s) { return s.text; }).join("\n\n"); }
+function openBookChapter(bi, ci, focusSi, quote) {
+  var b = BOOKS[bi], c = b && b.chapters[ci];
+  if (!c) return;
   store.bookPos = { b: bi, c: ci }; save();
   el.bkPos.textContent = b.name + " · " + c.label + " · " + (ci + 1) + "/" + b.chapters.length;
   var src = "<div class='srcline'>来源：《" + esc(b.name) + "》（文件：" + esc(b.file) + "）" + c.label + (c.to > c.from ? " · P" + c.from + "–P" + c.to : " · P" + c.from) + " · " + esc(b.note) + " · 文字由 PDF 提取，仅供私人复习</div>";
-  var paras = String(c.text || "").split("\n").filter(function (x) { return x.trim(); });
-  var body = paras.map(function (p) { return "<p>" + inline(p) + "</p>"; }).join("");
-  el.bkBody.innerHTML = "<h2>" + esc(c.label + " " + c.title) + "</h2>" + src + body;
+  var html = "<h2>" + esc(c.label + " " + c.title) + "</h2>" + src;
+  c.sections.forEach(function (sec, si) {
+    var key = secKey(bi, ci, si);
+    var bm = store.bookmarks[key];
+    var note = store.notes[key] || "";
+    var secCardsN = secCards(b.id, ci, si).length;
+    html += "<div class='bsec' id='bs" + bi + "_" + ci + "_" + si + "'>" +
+      "<div class='bsec-h'><b>" + esc(sec.label || "正文") + (sec.title && sec.title !== c.title ? " " + esc(sec.title) : "") + "</b>" +
+      "<span class='bp'>P" + sec.from + (sec.to > sec.from ? "–P" + sec.to : "") + " · 本节约 " + secCardsN + " 张卡</span>" +
+      "<span class='bsec-btns'>" +
+      "<button class='drill' data-act='drill' data-b='" + bi + "' data-c='" + ci + "' data-s='" + si + "' type='button'>背这一节" + (secCardsN ? "(" + secCardsN + ")" : "") + "</button>" +
+      "<button data-act='bm' data-b='" + bi + "' data-c='" + ci + "' data-s='" + si + "' class='" + (bm ? "on" : "") + "' type='button'>" + (bm ? "★" : "☆") + "</button>" +
+      "<button data-act='note' data-b='" + bi + "' data-c='" + ci + "' data-s='" + si + "' type='button'>笔记</button>" +
+      "</span></div>" +
+      "<div class='bsec-note'" + (note ? "" : " hidden") + "><textarea data-note='" + key + "' placeholder='写这一节的笔记（保存在本机）…'>" + esc(note) + "</textarea></div>" +
+      "<div class='bsec-text'>" + sec.text.split("\n").filter(function (x) { return x.trim(); }).map(function (p) { return "<p" + (quote && p.indexOf(quote.slice(0, 18)) >= 0 ? " class='quote-hl'" : "") + ">" + inline(p) + "</p>"; }).join("") + "</div></div>";
+  });
+  el.bkBody.innerHTML = html;
+  el.bkBody.querySelectorAll(".bsec-btns button").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      var b2 = Number(btn.dataset.b), c2 = Number(btn.dataset.c), s2 = Number(btn.dataset.s);
+      var key = secKey(b2, c2, s2);
+      if (btn.dataset.act === "drill") {
+        var list = secCards(BOOKS[b2].id, c2, s2);
+        if (!list.length) list = secCards(BOOKS[b2].id, c2);
+        if (!list.length) { toast("这一节暂时没有对应卡片，可先读原文"); return; }
+        store.custom = { title: "原文 · " + BOOKS[b2].name + " " + BOOKS[b2].chapters[c2].label + (BOOKS[b2].chapters[c2].sections[s2].label || ""), ids: list.map(function (x) { return x.id; }) };
+        store.order = "seq"; store.idx = 0; store.queue = []; save();
+        setView("study"); renderDecks(); renderCard();
+        toast("背这一节：" + list.length + " 张");
+      } else if (btn.dataset.act === "bm") {
+        if (store.bookmarks[key]) { delete store.bookmarks[key]; btn.textContent = "☆"; btn.classList.remove("on"); }
+        else { store.bookmarks[key] = { t: Date.now() }; btn.textContent = "★"; btn.classList.add("on"); }
+        save();
+      } else if (btn.dataset.act === "note") {
+        var box = btn.closest(".bsec").querySelector(".bsec-note");
+        box.hidden = !box.hidden;
+        if (!box.hidden) box.querySelector("textarea").focus();
+      }
+    });
+  });
+  el.bkBody.querySelectorAll("textarea[data-note]").forEach(function (ta) {
+    var timer = null;
+    ta.addEventListener("input", function () {
+      clearTimeout(timer);
+      timer = setTimeout(function () {
+        var k = ta.dataset.note;
+        if (ta.value.trim()) store.notes[k] = ta.value; else delete store.notes[k];
+        save();
+      }, 400);
+    });
+  });
   el.bkPrev.disabled = ci <= 0; el.bkNext.disabled = ci >= b.chapters.length - 1;
   el.bkPrev.style.opacity = el.bkPrev.disabled ? .4 : 1;
   el.bkNext.style.opacity = el.bkNext.disabled ? .4 : 1;
@@ -392,6 +459,10 @@ function openBookChapter(bi, ci) {
   el.bkCards.onclick = function () { if (m) startBookDrill(m.book.id, m.ch.no, m.ch.title); };
   setView("bookreader");
   window.scrollTo(0, 0);
+  if (focusSi != null) {
+    var target = document.getElementById("bs" + bi + "_" + ci + "_" + focusSi);
+    if (target) setTimeout(function () { target.scrollIntoView({ block: "center" }); }, 60);
+  }
 }
 el.libBack.addEventListener("click", function () { renderLibrary(); });
 el.bkBack.addEventListener("click", function () { renderBookChapters(store.bookPos ? store.bookPos.b : 0); setView("library"); });
@@ -553,6 +624,37 @@ function renderRecords() {
     });
     el.weakList.appendChild(b);
   });
+  // 书签与笔记
+  var bmRows = [];
+  var keys = {};
+  Object.keys(store.bookmarks || {}).forEach(function (k) { keys[k] = true; });
+  Object.keys(store.notes || {}).forEach(function (k) { keys[k] = true; });
+  Object.keys(keys).forEach(function (k) {
+    var p = k.split(":"), bi = Number(p[0]), ci = Number(p[1]), si = Number(p[2]);
+    var b = BOOKS[bi], c = b && b.chapters[ci], sec = c && c.sections[si];
+    if (!sec) return;
+    bmRows.push({ k: k, bi: bi, ci: ci, si: si,
+      label: b.name + " · " + c.label + (sec.label ? " " + sec.label : "") + (sec.title && sec.title !== c.title ? " " + sec.title : ""),
+      note: store.notes[k] || "", bm: !!store.bookmarks[k], t: (store.bookmarks[k] && store.bookmarks[k].t) || 0 });
+  });
+  bmRows.sort(function (a, b) { return (b.bm - a.bm) || (b.t - a.t); });
+  el.bmCount.textContent = bmRows.length ? "共 " + bmRows.length + " 处" : "";
+  el.bmList.innerHTML = "";
+  if (!bmRows.length) el.bmList.innerHTML = "<p class=\"empty\">还没有书签。读原文时点每节右边的「☆」收藏、「笔记」写备注，这里会汇总。</p>";
+  bmRows.slice(0, 30).forEach(function (r) {
+    var box = document.createElement("div");
+    box.className = "bm-item";
+    box.innerHTML = "<span class='bmt'>" + esc(r.label) + (r.note ? " · " + esc(r.note.slice(0, 24)) : "") + "</span><span class='bms'>" + (r.bm ? "★" : "✎") + "</span>";
+    var go = document.createElement("button");
+    go.type = "button"; go.className = "mini-btn"; go.textContent = "打开";
+    go.addEventListener("click", function () { openBookChapter(r.bi, r.ci, r.si); });
+    var del = document.createElement("button");
+    del.type = "button"; del.className = "bmd"; del.textContent = "删除";
+    del.addEventListener("click", function () { delete store.bookmarks[r.k]; delete store.notes[r.k]; save(); renderRecords(); });
+    box.appendChild(go); box.appendChild(del);
+    el.bmList.appendChild(box);
+  });
+
   var byCh = {}, wrongTotal = 0;
   Object.keys(store.marks).forEach(function (id) {
     var m = store.marks[id], c = CARD_BY_ID[id];
