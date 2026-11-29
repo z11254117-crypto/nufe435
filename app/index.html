@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="theme-color" content="#f6f4ee" media="(prefers-color-scheme: light)" />
+<meta name="theme-color" content="#0f1512" media="(prefers-color-scheme: dark)" />
+<meta name="description" content="南京财经大学 0255 保险专硕 435 背诵卡片：名解、简答、计算、案例、论述、真题，离线可用。" />
+<title>南财保险 435</title>
+<meta name="mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="default" />
+<meta name="apple-mobile-web-app-title" content="南财保险435" />
+<link rel="manifest" href="manifest.webmanifest" />
+<link rel="apple-touch-icon" href="icons/icon-180.png" />
+<link rel="icon" href="icons/icon-192.png" />
+<link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+<div class="app">
+
+  <header class="bar">
+    <div class="brand">
+      <span class="logo">435</span>
+      <span class="bt"><b>南财保险</b><i id="subtitle">0255 保险专硕</i></span>
+    </div>
+    <div class="barbtns">
+      <button id="searchBtn" class="icon-btn" type="button" aria-label="搜索">
+        <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>
+      </button>
+      <button id="fontBtn" class="icon-btn txt" type="button" aria-label="字号">Aa</button>
+      <button id="themeBtn" class="icon-btn" type="button" aria-label="主题">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 4v16a8 8 0 000-16z"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <main id="main">
+
+    <!-- 背诵 -->
+    <section id="view-study">
+      <div id="deckRow" class="chips" role="tablist" aria-label="题库选择"></div>
+      <div class="study-top">
+        <span id="studyMeta" class="meta"></span>
+        <span class="meta-right">
+          <span id="studyPos" class="pos"></span>
+          <button id="randomBtn" class="mini-btn" type="button">随机</button>
+        </span>
+      </div>
+
+      <div id="stage" class="stage">
+        <div id="card" class="card">
+          <div class="card-head">
+            <span id="cardTag" class="tag"></span>
+            <span id="cardFreq" class="freq"></span>
+          </div>
+          <div id="cardQ" class="q"></div>
+          <div id="cardAns" class="ans" hidden></div>
+          <div id="cardDetail" class="detail" hidden></div>
+          <button id="revealBtn" class="reveal" type="button">看答案</button>
+        </div>
+      </div>
+
+      <div id="markRow" class="marks" hidden>
+        <button class="mark bad" data-m="bad" type="button">不会</button>
+        <button class="mark fuzzy" data-m="fuzzy" type="button">模糊</button>
+        <button class="mark ok" data-m="ok" type="button">会了</button>
+      </div>
+
+      <div class="stage-nav">
+        <button id="prevBtn" class="nav-btn" type="button">上一张</button>
+        <button id="orderBtn" class="nav-btn ghost" type="button">顺序</button>
+        <button id="nextBtn" class="nav-btn" type="button">下一张</button>
+      </div>
+    </section>
+
+    <!-- 目录 -->
+    <section id="view-outline" hidden>
+      <div class="outline-head">
+        <input id="outlineSearch" type="search" placeholder="搜章节 / 关键词（如 保险利益、货币乘数）" autocomplete="off" />
+      </div>
+      <div id="partList" class="parts"></div>
+      <p id="outlineEmpty" class="empty" hidden>没有匹配的章节</p>
+    </section>
+
+    <!-- 阅读 -->
+    <section id="view-reader" hidden>
+      <div class="reader-head">
+        <button id="readerBack" class="back-btn" type="button">‹ 目录</button>
+        <span id="readerPos" class="meta"></span>
+        <span class="reader-acts">
+          <button id="readerPrev" class="mini-btn" type="button">上一节</button>
+          <button id="readerNext" class="mini-btn" type="button">下一节</button>
+        </span>
+      </div>
+      <article id="readerBody" class="md"></article>
+    </section>
+
+    <!-- 记录 -->
+    <section id="view-records" hidden>
+      <div id="recStats" class="stats"></div>
+      <div id="deckStats" class="deck-stats"></div>
+      <div class="rec-sec">
+        <h3>不熟清单 <span id="weakCount" class="muted"></span></h3>
+        <div id="weakList" class="weak-list"></div>
+      </div>
+      <div class="rec-sec">
+        <h3>数据</h3>
+        <div class="data-acts">
+          <button id="exportBtn" class="nav-btn ghost" type="button">导出备份</button>
+          <button id="importBtn" class="nav-btn ghost" type="button">导入备份</button>
+          <button id="resetBtn" class="nav-btn ghost danger" type="button">清空记录</button>
+        </div>
+        <p class="about" id="aboutText"></p>
+      </div>
+    </section>
+
+  </main>
+
+  <nav class="tabbar" aria-label="主导航">
+    <button class="tab" data-view="study" aria-pressed="true" type="button">
+      <svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8 9h8M8 13h8M8 17h4"/></svg>
+      <span>背诵</span>
+    </button>
+    <button class="tab" data-view="outline" aria-pressed="false" type="button">
+      <svg viewBox="0 0 24 24"><path d="M5 5h14M5 12h14M5 19h9"/></svg>
+      <span>目录</span>
+    </button>
+    <button class="tab" data-view="records" aria-pressed="false" type="button">
+      <svg viewBox="0 0 24 24"><path d="M4 19V5M4 19h16"/><path d="M8 15v-4M12 15V8M16 15v-6"/></svg>
+      <span>记录</span>
+    </button>
+  </nav>
+</div>
+
+<div id="searchSheet" class="sheet" hidden>
+  <div class="sheet-in">
+    <div class="sheet-top">
+      <input id="searchInput" type="search" placeholder="搜卡片 / 章节（如 最大诚信、货币乘数、2021）" autocomplete="off" />
+      <button id="searchClose" class="mini-btn" type="button">关闭</button>
+    </div>
+    <div id="searchHint" class="search-hint">输入关键词，回车或停顿后自动搜索</div>
+    <div id="searchResults" class="search-results"></div>
+  </div>
+</div>
+
+<input id="importInput" type="file" accept="application/json" hidden />
+<div id="toast" class="toast" hidden></div>
+
+<script type="module" src="js/app.js"></script>
+</body>
+</html>

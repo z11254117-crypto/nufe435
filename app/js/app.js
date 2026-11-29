@@ -1,0 +1,534 @@
+/* 南财保险 435 · 前端逻辑（背诵卡片 + 目录阅读 + 记录） */
+import { META, CARDS, SECTIONS } from "./data.js";
+
+var KEY = "nufe435.v2";
+var FS = [15, 16.5, 18];
+var DECK_ORDER = META.decks.map(function (d) { return d.id; });
+var DECK = {};
+META.decks.forEach(function (d) { DECK[d.id] = d; });
+var CARD_BY_ID = {};
+CARDS.forEach(function (c) { CARD_BY_ID[c.id] = c; });
+
+var store = load();
+
+function load() {
+  var base = { marks: {}, deck: DECK_ORDER[0], idx: 0, pos: {}, order: "seq", queue: [], theme: "auto", fs: 1, lastSection: 0, updated: 0 };
+  try {
+    var raw = localStorage.getItem(KEY);
+    if (!raw) return base;
+    var o = JSON.parse(raw);
+    var merged = Object.assign(base, o, { marks: o.marks || {}, pos: o.pos || {} });
+    merged.idx = merged.pos[merged.deck] || 0;
+    return merged;
+  } catch (e) { return base; }
+}
+function save() {
+  store.updated = Date.now();
+  store.pos[store.deck] = store.idx;
+  try { localStorage.setItem(KEY, JSON.stringify(store)); } catch (e) {}
+}
+
+function esc(s) {
+  return String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+}
+function inline(s) {
+  var t = esc(s);
+  t = t.replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>");
+  t = t.replace(/`([^`]+)`/g, "<code>$1</code>");
+  t = t.replace(/\[([^\]]+)\]\((https?:[^)]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>');
+  t = t.replace(/(^|[\s（(])(https?:\/\/[^\s)）]+)/g, '$1<a href="$2" target="_blank" rel="noopener">$2</a>');
+  return t;
+}
+
+/* ---------- 极简 markdown ---------- */
+function md(src) {
+  var lines = String(src || "").replace(/\r/g, "").split("\n");
+  var out = [], i = 0, para = [];
+  function flushP() { if (para.length) { out.push("<p>" + para.map(inline).join("<br>") + "</p>"); para = []; } }
+  while (i < lines.length) {
+    var line = lines[i];
+    var m;
+    if (!line.trim()) { flushP(); i++; continue; }
+    if ((m = line.match(/^(#{1,6})\s+(.*)$/))) { flushP(); out.push("<h" + m[1].length + ">" + inline(m[2]) + "</h" + m[1].length + ">"); i++; continue; }
+    if (/^\s*---\s*$/.test(line)) { flushP(); out.push("<hr>"); i++; continue; }
+    if (/^\s*>\s?/.test(line)) {
+      flushP();
+      var q = [];
+      while (i < lines.length && /^\s*>\s?/.test(lines[i])) { q.push(lines[i].replace(/^\s*>\s?/, "")); i++; }
+      out.push("<blockquote>" + md(q.join("\n")) + "</blockquote>");
+      continue;
+    }
+    if (/^\s*\|/.test(line) && i + 1 < lines.length && /^\s*\|[\s:|-]+\|?\s*$/.test(lines[i + 1])) {
+      flushP();
+      var head = splitRow(line), rows = [];
+      i += 2;
+      while (i < lines.length && /^\s*\|/.test(lines[i])) { rows.push(splitRow(lines[i])); i++; }
+      var h = "<table><thead><tr>" + head.map(function (c) { return "<th>" + inline(c) + "</th>"; }).join("") + "</tr></thead><tbody>";
+      rows.forEach(function (r) { h += "<tr>" + r.map(function (c) { return "<td>" + inline(c) + "</td>"; }).join("") + "</tr>"; });
+      out.push(h + "</tbody></table>");
+      continue;
+    }
+    if ((m = line.match(/^(\s*)([-*]|\d+\.)\s+(.*)$/))) {
+      flushP();
+      var items = [], baseIndent = m[1].length, ordered = /\d/.test(m[2]);
+      var stack = [];
+      var openList = function (tag) { out.push("<" + tag + ">"); stack.push(tag); };
+      openList(ordered ? "ol" : "ul");
+      var level = 0;
+      while (i < lines.length) {
+        var mm = lines[i].match(/^(\s*)([-*]|\d+\.)\s+(.*)$/);
+        if (!mm) break;
+        var lv = Math.min(3, Math.floor((mm[1].length - baseIndent) / 2) + (mm[1].length >= baseIndent ? 0 : 0));
+        var text = mm[3];
+        var marker = mm[2];
+        var isOrdered = /\d/.test(marker);
+        if (lv > level) {
+          while (level < lv) { out.push(isOrdered ? "<ol>" : "<ul>"); stack.push(isOrdered ? "ol" : "ul"); level++; }
+          out.push("<li>" + inline(text) + "</li>");
+        } else if (lv < level) {
+          while (level > lv) { out.push("</" + stack.pop() + ">"); level--; }
+          out.push("<li>" + inline(text) + "</li>");
+        } else {
+          out.push("<li>" + inline(text) + "</li>");
+        }
+        i++;
+      }
+      while (level > 0) { out.push("</" + stack.pop() + ">"); level--; }
+      while (stack.length) out.push("</" + stack.pop() + ">");
+      continue;
+    }
+    para.push(line.trim());
+    i++;
+  }
+  flushP();
+  return out.join("\n");
+}
+function splitRow(line) {
+  return line.replace(/^\s*\|/, "").replace(/\|\s*$/, "").split("|").map(function (c) { return c.trim(); });
+}
+
+/* ---------- 视图切换 ---------- */
+var el = {};
+["subtitle","searchBtn","fontBtn","themeBtn","deckRow","studyMeta","studyPos","randomBtn","card","cardTag","cardFreq","cardQ","cardAns","cardDetail",
+ "revealBtn","markRow","prevBtn","orderBtn","nextBtn","viewStudy","viewOutline","viewReader","viewRecords","outlineSearch","partList","outlineEmpty",
+ "readerBack","readerPos","readerPrev","readerNext","readerBody","recStats","deckStats","weakList","weakCount","exportBtn","importBtn","resetBtn",
+ "aboutText","searchSheet","searchInput","searchClose","searchHint","searchResults","importInput","toast","stage"].forEach(function (id) {
+  el[id] = document.getElementById(id);
+});
+el.viewStudy = document.getElementById("view-study");
+el.viewOutline = document.getElementById("view-outline");
+el.viewReader = document.getElementById("view-reader");
+el.viewRecords = document.getElementById("view-records");
+function el2(name, parent, cls, html) {
+  var e = document.createElement(name);
+  if (cls) e.className = cls;
+  if (html != null) e.innerHTML = html;
+  if (parent) parent.appendChild(e);
+  return e;
+}
+var view = "study";
+function setView(v) {
+  view = v;
+  el.viewStudy.hidden = v !== "study";
+  el.viewOutline.hidden = v !== "outline";
+  el.viewReader.hidden = v !== "reader";
+  el.viewRecords.hidden = v !== "records";
+  document.querySelectorAll(".tab").forEach(function (t) { t.setAttribute("aria-pressed", String(t.dataset.view === (v === "reader" ? "outline" : v))); });
+  if (v === "records") renderRecords();
+  if (v === "outline") renderOutline();
+  window.scrollTo(0, 0);
+}
+document.querySelectorAll(".tab").forEach(function (t) { t.addEventListener("click", function () { setView(t.dataset.view); }); });
+
+/* ---------- 背诵 ---------- */
+function deckCards(id) { return CARDS.filter(function (c) { return c.deck === id; }); }
+function curDeck() { return DECK[store.deck] ? store.deck : DECK_ORDER[0]; }
+function curCards() { return deckCards(curDeck()); }
+
+function renderDecks() {
+  el.deckRow.innerHTML = "";
+  META.decks.forEach(function (d) {
+    var list = deckCards(d.id);
+    var ok = list.filter(function (c) { var m = store.marks[c.id]; return m && m.v === "ok"; }).length;
+    var b = el2("button", el.deckRow, "chip");
+    b.type = "button";
+    b.setAttribute("role", "tab");
+    b.setAttribute("aria-pressed", String(d.id === curDeck()));
+    var pct = list.length ? Math.round(ok / list.length * 100) : 0;
+    b.innerHTML = "<b>" + esc(d.title) + " · " + list.length + "</b><i>已会 " + ok + " · " + pct + "%</i>";
+    b.addEventListener("click", function () {
+      if (store.deck === d.id) return;
+      store.deck = d.id; store.idx = store.pos[d.id] || 0; store.queue = []; save();
+      renderDecks(); renderCard();
+    });
+  });
+}
+
+function queue() {
+  if (store.order !== "random") return curCards();
+  var list = curCards();
+  if (!store.queue || !store.queue.length) {
+    var ids = list.map(function (c) { return c.id; });
+    for (var i = ids.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)); var t = ids[i]; ids[i] = ids[j]; ids[j] = t; }
+    store.queue = ids; save();
+  }
+  var q = store.queue.map(function (id) { return CARD_BY_ID[id]; }).filter(Boolean).filter(function (c) { return c.deck === store.deck; });
+  return q.length ? q : list;
+}
+function currentCard() {
+  var list = queue();
+  if (!list.length) return null;
+  if (store.idx < 0) store.idx = 0;
+  if (store.idx >= list.length) store.idx = list.length - 1;
+  return list[store.idx];
+}
+var revealed = false;
+
+function renderCard() {
+  var c = currentCard();
+  revealed = false;
+  if (!c) {
+    el.cardQ.textContent = "这个题库暂时没有卡片";
+    el.cardAns.hidden = true; el.cardDetail.hidden = true;
+    el.revealBtn.hidden = true; el.markRow.hidden = true;
+    return;
+  }
+  var d = DECK[c.deck] || { title: c.deck };
+  var m = store.marks[c.id];
+  el.cardTag.textContent = c.type || "卡片";
+  el.cardFreq.textContent = c.years && c.years.length ? c.years.join(" / ") : (c.deck === "zhenti" ? "" : "");
+  el.cardFreq.hidden = !(c.years && c.years.length);
+  el.cardQ.textContent = c.q;
+  var ansHtml = "";
+  if (c.answer && c.answer.length) {
+    ansHtml += "<ol>" + c.answer.map(function (a) { return "<li>" + inline(a) + "</li>"; }).join("") + "</ol>";
+  }
+  if (!c.answer || !c.answer.length) {
+    if (c.detail) ansHtml += md(c.detail);
+  }
+  el.cardAns.innerHTML = ansHtml;
+  var det = "";
+  if (c.detail && c.answer && c.answer.length) {
+    det = "<details><summary>详解 / 完整答法</summary>" + md(c.detail) + "</details>";
+  }
+  el.cardDetail.innerHTML = det;
+  el.cardAns.hidden = true; el.cardDetail.hidden = true;
+  el.revealBtn.hidden = false; el.markRow.hidden = true;
+  el.revealBtn.textContent = "看答案";
+  el.card.scrollTop = 0;
+  el.studyMeta.textContent = d.title + " · " + (c.chapter || "");
+  el.studyPos.textContent = (store.idx + 1) + " / " + queue().length + (m ? " · " + markText(m.v) : "");
+  el.orderBtn.textContent = store.order === "random" ? "随机" : "顺序";
+  el.prevBtn.disabled = store.idx <= 0;
+  el.nextBtn.disabled = store.idx >= queue().length - 1;
+  el.prevBtn.style.opacity = el.prevBtn.disabled ? .4 : 1;
+  el.nextBtn.style.opacity = el.nextBtn.disabled ? .4 : 1;
+  document.querySelectorAll(".mark").forEach(function (b) { b.dataset.on = m && b.dataset.m === m.v ? "1" : "0"; });
+}
+function markText(v) { return v === "ok" ? "已会" : (v === "fuzzy" ? "模糊" : "不会"); }
+
+function reveal() {
+  if (revealed) return;
+  revealed = true;
+  el.cardAns.hidden = !el.cardAns.innerHTML;
+  el.cardDetail.hidden = !el.cardDetail.innerHTML;
+  el.revealBtn.hidden = true;
+  el.markRow.hidden = false;
+}
+el.revealBtn.addEventListener("click", function (e) { e.stopPropagation(); reveal(); });
+el.card.addEventListener("click", function (e) { if (!revealed) reveal(); });
+
+function mark(v) {
+  var c = currentCard(); if (!c) return;
+  store.marks[c.id] = { v: v, t: Date.now() };
+  save();
+  var list = queue();
+  if (store.idx < list.length - 1) { store.idx++; save(); }
+  renderCard();
+  if (store.idx >= list.length - 1) toast("这一题库已到末尾，可切「随机」继续");
+}
+el.markRow.addEventListener("click", function (e) {
+  var b = e.target.closest(".mark"); if (!b) return;
+  mark(b.dataset.m);
+});
+el.prevBtn.addEventListener("click", function () { if (store.idx > 0) { store.idx--; save(); renderCard(); } });
+el.nextBtn.addEventListener("click", function () { if (store.idx < queue().length - 1) { store.idx++; save(); renderCard(); } });
+el.orderBtn.addEventListener("click", function () {
+  store.order = store.order === "random" ? "seq" : "random";
+  store.idx = 0; store.queue = []; save(); renderCard();
+});
+el.randomBtn.addEventListener("click", function () {
+  store.order = "random"; store.queue = []; store.idx = 0; save(); renderCard(); toast("已打乱顺序");
+});
+
+/* 左右滑动 */
+var tx = 0, ty = 0, tmove = false;
+el.stage.addEventListener("touchstart", function (e) { var t = e.touches[0]; tx = t.clientX; ty = t.clientY; tmove = false; }, { passive: true });
+el.stage.addEventListener("touchmove", function () { tmove = true; }, { passive: true });
+el.stage.addEventListener("touchend", function (e) {
+  if (!tmove) return;
+  var t = e.changedTouches[0], dx = t.clientX - tx, dy = t.clientY - ty;
+  if (Math.abs(dx) < 55 || Math.abs(dx) < Math.abs(dy) * 1.4) return;
+  if (dx < 0 && store.idx < queue().length - 1) { store.idx++; save(); renderCard(); }
+  else if (dx > 0 && store.idx > 0) { store.idx--; save(); renderCard(); }
+}, { passive: true });
+
+/* ---------- 目录 ---------- */
+var partsIndex = [];
+function buildParts() {
+  var map = new Map();
+  SECTIONS.forEach(function (s, i) {
+    if (!map.has(s.part)) { map.set(s.part, []); partsIndex.push(s.part); }
+    map.get(s.part).push(i);
+  });
+  return map;
+}
+var PART_MAP = buildParts();
+
+function renderOutline(q) {
+  var query = (q || "").trim().toLowerCase();
+  el.partList.innerHTML = "";
+  if (!query && store.lastSection > 0 && SECTIONS[store.lastSection]) {
+    var cont = document.createElement("button");
+    cont.type = "button";
+    cont.className = "continue";
+    cont.innerHTML = "继续阅读 · " + esc(SECTIONS[store.lastSection].title.replace(/★+/g, "")) + " <i>上次位置</i>";
+    cont.addEventListener("click", function () { openSection(store.lastSection); });
+    el.partList.appendChild(cont);
+  }
+  var shown = 0;
+  partsIndex.forEach(function (p) {
+    var ids = PART_MAP.get(p) || [];
+    var secs = ids.map(function (i) { return SECTIONS[i]; }).filter(function (s) {
+      return !query || (s.title + " " + s.md).toLowerCase().indexOf(query) >= 0;
+    });
+    if (!secs.length) return;
+    shown += secs.length;
+    var det = document.createElement("details");
+    det.className = "part";
+    if (query) det.open = true;
+    var sum = document.createElement("summary");
+    sum.textContent = p;
+    det.appendChild(sum);
+    secs.forEach(function (s) {
+      var b = document.createElement("button");
+      b.type = "button"; b.className = "sec";
+      b.innerHTML = esc(s.title) + (query ? "<small>命中</small>" : "");
+      b.addEventListener("click", function () { openSection(SECTIONS.indexOf(s)); });
+      det.appendChild(b);
+    });
+    el.partList.appendChild(det);
+  });
+  el.outlineEmpty.hidden = shown > 0;
+}
+el.outlineSearch.addEventListener("input", function () { renderOutline(el.outlineSearch.value); });
+
+/* ---------- 阅读 ---------- */
+var readerIdx = 0;
+function openSection(i) {
+  if (i < 0 || i >= SECTIONS.length) return;
+  readerIdx = i;
+  store.lastSection = i; save();
+  var s = SECTIONS[i];
+  el.readerBody.innerHTML = "<h2>" + inline(s.title.replace(/★+/g, "")) + "</h2>" + md(s.md);
+  el.readerPos.textContent = (i + 1) + " / " + SECTIONS.length + " · " + s.part;
+  el.readerPrev.disabled = i <= 0; el.readerNext.disabled = i >= SECTIONS.length - 1;
+  el.readerPrev.style.opacity = i <= 0 ? .4 : 1; el.readerNext.style.opacity = i >= SECTIONS.length - 1 ? .4 : 1;
+  setView("reader");
+  window.scrollTo(0, 0);
+}
+el.readerBack.addEventListener("click", function () { setView("outline"); renderOutline(el.outlineSearch.value); });
+el.readerPrev.addEventListener("click", function () { openSection(readerIdx - 1); });
+el.readerNext.addEventListener("click", function () { openSection(readerIdx + 1); });
+
+/* ---------- 记录 ---------- */
+function statCounts() {
+  var total = CARDS.length, ok = 0, fuzzy = 0, bad = 0, today = 0;
+  var t0 = new Date(); t0.setHours(0, 0, 0, 0);
+  Object.keys(store.marks).forEach(function (id) {
+    var m = store.marks[id]; if (!m || !CARD_BY_ID[id]) return;
+    if (m.v === "ok") ok++; else if (m.v === "fuzzy") fuzzy++; else if (m.v === "bad") bad++;
+    if (m.t && m.t >= t0.getTime()) today++;
+  });
+  return { total: total, ok: ok, fuzzy: fuzzy, bad: bad, today: today, none: total - ok - fuzzy - bad };
+}
+function renderRecords() {
+  var s = statCounts();
+  el.recStats.innerHTML = [
+    ["已会", s.ok, "ok"], ["模糊", s.fuzzy, "warn"], ["不会", s.bad, "bad"], ["今日", s.today, ""]
+  ].map(function (x) { return "<div class=\"stat " + x[2] + "\"><b>" + x[1] + "</b><i>" + x[0] + "</i></div>"; }).join("");
+  el.deckStats.innerHTML = META.decks.map(function (d) {
+    var list = deckCards(d.id);
+    var ok = list.filter(function (c) { var m = store.marks[c.id]; return m && m.v === "ok"; }).length;
+    var pct = list.length ? Math.round(ok / list.length * 100) : 0;
+    return "<div class=\"drow\"><span>" + esc(d.title) + "</span><div class=\"bar\"><i style=\"width:" + pct + "%\"></i></div><em>" + ok + "/" + list.length + "</em></div>";
+  }).join("");
+  var weak = Object.keys(store.marks).map(function (id) { var c = CARD_BY_ID[id]; var m = store.marks[id]; return c && m && m.v !== "ok" ? { c: c, m: m } : null; })
+    .filter(Boolean).sort(function (a, b) { return (a.m.t || 0) - (b.m.t || 0); }).slice(0, 80);
+  el.weakCount.textContent = "共 " + Object.keys(store.marks).filter(function (id) { var m = store.marks[id]; return m && m.v !== "ok" && CARD_BY_ID[id]; }).length + " 张";
+  el.weakList.innerHTML = "";
+  if (!weak.length) { el.weakList.innerHTML = "<p class=\"empty\">还没有标记。去「背诵」点不会/模糊，这里会汇总。</p>"; }
+  weak.forEach(function (w) {
+    var b = document.createElement("button");
+    b.type = "button"; b.className = "weak";
+    b.innerHTML = "<span class=\"wq\">" + esc(w.c.q) + "</span><span class=\"wm " + w.m.v + "\">" + markText(w.m.v) + "</span>";
+    b.addEventListener("click", function () {
+      store.deck = w.c.deck; store.order = "seq"; store.idx = deckCards(w.c.deck).indexOf(w.c); save();
+      setView("study"); renderDecks(); renderCard(); reveal();
+    });
+    el.weakList.appendChild(b);
+  });
+  el.aboutText.innerHTML = "题库 " + META.cardCount + " 张 · 章节 " + META.sectionCount + " 节 · 生成于 " + esc(META.builtAt) + "<br>全部内容离线存在本机，不上传；记录只保存在这台设备的浏览器里。";
+}
+function exportPayload() {
+  return JSON.stringify({ app: "nufe435", version: 2, exportedAt: new Date().toISOString(), marks: store.marks }, null, 1);
+}
+function importMarks(raw) {
+  try {
+    var o = JSON.parse(String(raw));
+    var marks = o.marks || o;
+    var n = 0;
+    Object.keys(marks).forEach(function (id) { if (CARD_BY_ID[id] && marks[id] && marks[id].v) { store.marks[id] = marks[id]; n++; } });
+    save(); renderDecks(); renderCard(); if (view === "records") renderRecords();
+    toast("已导入 " + n + " 条记录");
+    return n;
+  } catch (e) { toast("导入失败：不是有效的备份文件"); return 0; }
+}
+function nativeBridge() { return (typeof window.NufeNative !== "undefined") ? window.NufeNative : null; }
+el.exportBtn.addEventListener("click", function () {
+  var data = exportPayload();
+  var nb = nativeBridge();
+  if (nb && nb.saveBackup) { nb.saveBackup(data); return; }
+  var blob = new Blob([data], { type: "application/json" });
+  var a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "南财保险435-记录-" + new Date().toISOString().slice(0, 10) + ".json";
+  a.click();
+  setTimeout(function () { URL.revokeObjectURL(a.href); }, 2000);
+  toast("已导出备份");
+});
+el.importBtn.addEventListener("click", function () {
+  var nb = nativeBridge();
+  if (nb && nb.pickBackup) { nb.pickBackup(); return; }
+  el.importInput.click();
+});
+el.importInput.addEventListener("change", function () {
+  var f = el.importInput.files && el.importInput.files[0]; if (!f) return;
+  var r = new FileReader();
+  r.onload = function () { importMarks(String(r.result)); };
+  r.readAsText(f);
+  el.importInput.value = "";
+});
+
+/* Android 外壳调用：导入备份 / 返回键 */
+window.__nufeImport = function (raw) { return importMarks(raw); };
+window.__nufeBack = function () {
+  if (!el.searchSheet.hidden) { closeSearch(); return true; }
+  if (view !== "study") { setView("study"); return true; }
+  return false;
+};
+el.resetBtn.addEventListener("click", function () {
+  if (!confirm("清空本机所有背诵记录？（卡片内容不受影响）")) return;
+  store.marks = {}; save(); renderRecords(); renderDecks(); renderCard(); toast("记录已清空");
+});
+
+/* ---------- 搜索 ---------- */
+var IDX = CARDS.map(function (c) {
+  return (c.q + " " + c.chapter + " " + c.type + " " + (c.answer || []).join(" ") + " " + (c.detail || "") + " " + ((c.years || []).join(" "))).toLowerCase();
+});
+var SIDX = SECTIONS.map(function (s) { return (s.title + " " + s.part + " " + s.md).toLowerCase(); });
+var searchTimer = null;
+function openSearch() { el.searchSheet.hidden = false; el.searchInput.value = ""; el.searchResults.innerHTML = ""; el.searchHint.textContent = "输入关键词，回车或停顿后自动搜索"; setTimeout(function () { el.searchInput.focus(); }, 60); }
+function closeSearch() { el.searchSheet.hidden = true; }
+el.searchBtn.addEventListener("click", openSearch);
+el.searchClose.addEventListener("click", closeSearch);
+el.searchSheet.addEventListener("click", function (e) { if (e.target === el.searchSheet) closeSearch(); });
+el.searchInput.addEventListener("input", function () {
+  clearTimeout(searchTimer);
+  searchTimer = setTimeout(function () { doSearch(el.searchInput.value); }, 140);
+});
+el.searchInput.addEventListener("keydown", function (e) { if (e.key === "Enter") doSearch(el.searchInput.value); });
+function hl(text, q) {
+  var t = esc(text);
+  if (!q) return t;
+  try { return t.replace(new RegExp("(" + q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + ")", "gi"), "<mark>$1</mark>"); }
+  catch (e) { return t; }
+}
+function doSearch(raw) {
+  var q = String(raw || "").trim().toLowerCase();
+  if (!q) { el.searchResults.innerHTML = ""; el.searchHint.textContent = "输入关键词，回车或停顿后自动搜索"; return; }
+  var hits = [];
+  for (var i = 0; i < IDX.length; i++) {
+    if (IDX[i].indexOf(q) >= 0) hits.push(CARDS[i]);
+    if (hits.length >= 40) break;
+  }
+  var shits = [];
+  for (var j = 0; j < SIDX.length; j++) { if (SIDX[j].indexOf(q) >= 0) shits.push(SECTIONS[j]); if (shits.length >= 12) break; }
+  el.searchHint.textContent = "卡片 " + hits.length + " 条 · 章节 " + shits.length + " 节" + (hits.length >= 40 ? "（只显示前 40）" : "");
+  el.searchResults.innerHTML = "";
+  shits.forEach(function (s) {
+    var b = document.createElement("button");
+    b.type = "button"; b.className = "sr";
+    b.innerHTML = "<b>" + hl(s.title, q) + "</b><i>章节 · " + esc(s.part) + "</i>";
+    b.addEventListener("click", function () { closeSearch(); openSection(SECTIONS.indexOf(s)); });
+    el.searchResults.appendChild(b);
+  });
+  hits.forEach(function (c) {
+    var b = document.createElement("button");
+    b.type = "button"; b.className = "sr";
+    b.innerHTML = "<b>" + hl(c.q, q) + "</b><i>" + esc((DECK[c.deck] || {}).title || "") + " · " + esc(c.chapter) + "</i>";
+    b.addEventListener("click", function () {
+      closeSearch();
+      store.deck = c.deck; store.order = "seq"; store.idx = deckCards(c.deck).indexOf(c); save();
+      setView("study"); renderDecks(); renderCard(); reveal();
+    });
+    el.searchResults.appendChild(b);
+  });
+  if (!shits.length && !hits.length) {
+    el.searchResults.innerHTML = "<p class=\"empty\">没有找到「" + esc(raw) + "」。试试更短的关键词（如「告知」「乘数」「2021」）。</p>";
+  }
+}
+
+/* ---------- 设置：字号/主题 ---------- */
+function applyFs() { document.documentElement.style.setProperty("--fs", FS[store.fs] + "px"); }
+function applyTheme() { document.documentElement.setAttribute("data-theme", store.theme); }
+el.fontBtn.addEventListener("click", function () {
+  store.fs = (store.fs + 1) % 3; save(); applyFs();
+  toast(["小字", "标准", "大字"][store.fs]);
+});
+el.themeBtn.addEventListener("click", function () {
+  var order = ["auto", "light", "dark"];
+  store.theme = order[(order.indexOf(store.theme) + 1) % 3]; save(); applyTheme();
+  toast(store.theme === "auto" ? "跟随系统" : (store.theme === "light" ? "浅色" : "深色"));
+});
+
+/* ---------- toast ---------- */
+var toastTimer = null;
+function toast(msg) {
+  el.toast.textContent = msg; el.toast.hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(function () { el.toast.hidden = true; }, 1600);
+}
+
+/* ---------- 键盘（桌面调试） ---------- */
+document.addEventListener("keydown", function (e) {
+  if (el.searchSheet.hidden === false) { if (e.key === "Escape") closeSearch(); return; }
+  if (view !== "study") return;
+  if (e.key === "ArrowRight") el.nextBtn.click();
+  if (e.key === "ArrowLeft") el.prevBtn.click();
+  if (e.key === " ") { e.preventDefault(); reveal(); }
+});
+
+/* ---------- SW ---------- */
+if ("serviceWorker" in navigator && location.protocol.startsWith("http") && document.querySelector('link[rel="manifest"]')) {
+  navigator.serviceWorker.register("./sw.js").catch(function () {});
+}
+
+/* ---------- 启动 ---------- */
+applyFs(); applyTheme();
+el.subtitle.textContent = META.subtitle;
+renderDecks();
+renderCard();
+if (store.lastSection > 0 && store.lastSection < SECTIONS.length) {
+  // 记住上次读到哪一节，仅在目录里高亮
+}

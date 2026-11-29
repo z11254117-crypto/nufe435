@@ -1,0 +1,303 @@
+// 从 nufe-insurance/src/*.md 生成 App 数据（阅读目录 + 背诵卡片）
+import { readFile, writeFile, readdir, mkdir } from "node:fs/promises";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const ROOT = dirname(dirname(fileURLToPath(import.meta.url)));   // nufe-insurance
+const SRC = join(ROOT, "src");
+const APP_JS = join(ROOT, "app", "js");
+const OUT_JSON = join(ROOT, "data");
+
+const files = (await readdir(SRC)).filter((f) => f.endsWith(".md")).sort();
+const raw = {};
+for (const f of files) raw[f] = await readFile(join(SRC, f), "utf8");
+
+const clean = (s) => String(s || "")
+  .replace(/\u0000/g, "")
+  .replace(/\*\*\*(.+?)\*\*\*/g, "$1")   // 粗斜 -> 普通（避免解析歧义）
+  .trim();
+
+// ---------- 1. 阅读目录：## 部分 / ### 小节 ----------
+const parts = [];
+const sections = [];
+let partTitle = "开始";
+for (const f of files) {
+  const lines = raw[f].split("\n");
+  let cur = null;
+  let buf = [];
+  const push = () => {
+    if (cur && buf.join("\n").trim()) {
+      cur.md = buf.join("\n").trim();
+      sections.push(cur);
+      cur = null;
+    }
+    buf = [];
+  };
+  for (const line of lines) {
+    if (/^## /.test(line)) {
+      push();
+      partTitle = line.replace(/^## /, "").replace(/★+$/, "").trim();
+      if (!parts.includes(partTitle)) parts.push(partTitle);
+      continue;
+    }
+    if (/^### /.test(line)) {
+      push();
+      cur = { id: "s" + sections.length, part: partTitle, title: line.replace(/^### /, "").replace(/★+/g, "").trim(), md: "" };
+      continue;
+    }
+    if (cur) buf.push(line);
+  }
+  push();
+}
+
+// ---------- 2. 卡片 ----------
+const cards = [];
+const seen = new Set();
+function addCard(deck, chapter, type, q, answer, detail, extra) {
+  q = clean(q); if (!q) return;
+  answer = (answer || []).map(clean).filter(Boolean);
+  const key = deck + "|" + q;
+  if (seen.has(key)) return;
+  seen.add(key);
+  cards.push(Object.assign({ id: "c" + cards.length, deck, chapter: clean(chapter), type, q, answer, detail: clean(detail || "") }, extra || {}));
+}
+const deckChapter = (title) => String(title || "").replace(/^[0-9.]+\s*/, "").replace(/★+$/, "").trim();
+
+// 2.1 名词解释 100 条
+{
+  const f = files.find((x) => x.includes("名词解释"));
+  if (f) {
+    let chapter = "名词解释";
+    for (const line of raw[f].split("\n")) {
+      if (/^### /.test(line)) { chapter = deckChapter(line.replace(/^### /, "")); continue; }
+      const m = line.match(/^\d+\.\s+\*\*(.+?)\*\*[：:]\s*(.*)$/);
+      if (m) addCard("mingci", chapter, "名解", m[1], [m[2]]);
+    }
+  }
+}
+
+// 2.2 简答题清单（含真题补充表）
+{
+  const f = files.find((x) => x.includes("简答必背"));
+  if (f) {
+    let chapter = "简答";
+    for (const line of raw[f].split("\n")) {
+      if (/^### /.test(line)) { chapter = deckChapter(line.replace(/^### /, "")); continue; }
+      if (!/^\|/.test(line)) continue;
+      const cells = line.split("|").slice(1, -1).map((x) => x.trim());
+      if (cells.length < 3) continue;
+      if (/^(#|---|年份)$/.test(cells[0]) || /^-+$/.test(cells[0])) continue;
+      const q = cells[1], pts = cells[2];
+      if (!q || /^题目$/.test(q)) continue;
+      const year = /^20\d\d$/.test(cells[0]) ? Number(cells[0]) : null;
+      const answer = pts.split(/[；;]/).map((s) => s.trim()).filter(Boolean);
+      addCard("jianda", chapter, "简答", q, answer, "", year ? { years: [year] } : {});
+    }
+  }
+}
+
+// 2.3 论述题库
+{
+  const f = files.find((x) => x.includes("论述"));
+  if (f) {
+    let chapter = "论述";
+    const lines = raw[f].split("\n");
+    for (let i = 0; i < lines.length; i++) {
+      const line = lines[i];
+      if (/^### /.test(line)) { chapter = deckChapter(line.replace(/^### /, "")); continue; }
+      let m = line.match(/^\*\*(\d+)\.\s*(.+?)\*\*\s*$/);
+      if (m) {
+        const q = m[2];
+        let detail = "", outline = "";
+        for (let j = i + 1; j < lines.length; j++) {
+          const l2 = lines[j];
+          if (/^\*\*\d+\.|^### |^## /.test(l2)) break;
+          if (/^-\s*破题[：:]/.test(l2)) detail = l2.replace(/^-\s*破题[：:]\s*/, "");
+          if (/^-\s*提纲[：:]/.test(l2)) outline = l2.replace(/^-\s*提纲[：:]\s*/, "");
+        }
+        const answer = outline
+          ? outline.split(/(?=[①②③④⑤⑥⑦⑧⑨⑩⑪⑫])/).map((s) => s.replace(/^[①②③④⑤⑥⑦⑧⑨⑩⑪⑫]\s*/, "").trim()).filter(Boolean)
+          : [];
+        addCard("lunshu", chapter, "论述", q, answer, detail);
+        continue;
+      }
+      // 9.5 真题表格 | 年份 | 题目 | 提纲 |
+      if (/^\|/.test(line)) {
+        const cells = line.split("|").slice(1, -1).map((x) => x.trim());
+        if (cells.length === 3 && /^20\d\d$/.test(cells[0]) && cells[1] && !/^-+$/.test(cells[1])) {
+          const answer = cells[2].split(/(?=[①-⑳])/).map((s) => s.replace(/^[①-⑳]\s*/, "").trim()).filter(Boolean);
+          addCard("lunshu", "真题论述", "论述", cells[1], answer, "", { years: [Number(cells[0])] });
+        }
+      }
+    }
+  }
+}
+
+// 2.4 计算题专项
+{
+  const f = files.find((x) => x.includes("计算题"));
+  if (f) {
+    const lines = raw[f].split("\n");
+    let cur = null, buf = [];
+    const flush = () => {
+      if (!cur) return;
+      const body = buf.join("\n").trim();
+      const formulas = body.split("\n").filter((l) => /^>\s*/.test(l)).map((l) => l.replace(/^>\s*/, "").replace(/\*\*/g, ""));
+      let answer = formulas.slice(0, 6);
+      if (!answer.length) answer = body.split("\n").filter((l) => /^-\s*\*\*/.test(l)).map((l) => l.replace(/^-\s*/, "").replace(/\*\*/g, ""));
+      if (!answer.length) answer = body.split("\n").filter((l) => /^\*\*（\d）/.test(l)).map((l) => l.replace(/\*\*/g, ""));
+      addCard("jisuan", "计算专项", "计算", cur, answer, body);
+      cur = null; buf = [];
+    };
+    for (const line of lines) {
+      if (/^### /.test(line.trim())) {
+        flush();
+        cur = line.replace(/^### /, "").replace(/★+$/, "").trim();
+        continue;
+      }
+      if (cur) buf.push(line);
+    }
+    flush();
+  }
+}
+
+// 2.5 案例分析
+{
+  const f = files.find((x) => x.includes("案例分析"));
+  if (f) {
+    const lines = raw[f].split("\n");
+    let chapter = "案例";
+    for (let i = 0; i < lines.length; i++) {
+      const line = lines[i];
+      if (/^### /.test(line)) { chapter = deckChapter(line.replace(/^### /, "")); continue; }
+      if (/^\|/.test(line)) {
+        const cells = line.split("|").slice(1, -1).map((x) => x.trim());
+        if (cells.length === 4 && cells[0] && !/^(类型|---)$/.test(cells[0]) && !/^-+$/.test(cells[0])) {
+          addCard("anli", "十二类高频案例", "案例", cells[0] + "｜" + cells[1], [cells[2], "依据：" + cells[3]]);
+        }
+        continue;
+      }
+      const m = line.match(/^\*\*（(\d)）(.+?)\*\*\s*$/);
+      if (m) {
+        const q = m[2];
+        const body = [];
+        for (let j = i + 1; j < lines.length; j++) {
+          if (/^\*\*|^### /.test(lines[j])) break;
+          body.push(lines[j]);
+        }
+        addCard("anli", "特殊案例", "案例", q, [], body.join("\n"));
+        continue;
+      }
+      const ex = line.match(/^\*\*范例\s*\d+（(.+?)）\*\*\s*$/);
+      if (ex) {
+        const body = [];
+        for (let j = i + 1; j < lines.length; j++) {
+          if (/^\*\*|^### /.test(lines[j])) break;
+          body.push(lines[j]);
+        }
+        addCard("anli", "满分范例", "案例", "范例：" + ex[1], [], body.join("\n"));
+      }
+    }
+  }
+}
+
+// 2.6 保险学原理 / 金融学 要点
+for (const f of files) {
+  const deck = /40-金融学/.test(f) ? "jinrong" : (/3[01]-保险学原理/.test(f) ? "yuanli" : null);
+  if (!deck) continue;
+  const lines = raw[f].split("\n");
+  let chapter = "";
+  let i = 0;
+  while (i < lines.length) {
+    const line = lines[i];
+    if (/^### /.test(line)) { chapter = deckChapter(line.replace(/^### /, "")); i++; continue; }
+    let m = line.match(/^\d+\.\s+\*\*(.+?)\*\*[：:]?\s*(.*)$/);
+    if (m && m[2].length > 4) {
+      addCard(deck, chapter, "简答", m[1], [m[2]], "");
+      i++; continue;
+    }
+    m = line.match(/^- \*\*(.+?)\*\*[：:]\s*(.*)$/);
+    if (m) {
+      const extra = [];
+      let j = i + 1;
+      while (j < lines.length && !/^- \*\*|^\d+\.\s+\*\*|^### |^## /.test(lines[j])) {
+        const l2 = lines[j];
+        if (/^\s{2,}[-*]/.test(l2) || /^$/.test(l2)) extra.push(l2);
+        else if (/^\s+/.test(l2)) extra.push(l2.trim());
+        else break;
+        j++;
+      }
+      addCard(deck, chapter, "知识点", m[1], [m[2]], extra.join("\n"));
+      i = j; continue;
+    }
+    i++;
+  }
+}
+
+// 2.7 历年真题
+{
+  const f = files.find((x) => x.includes("附录A"));
+  if (f) {
+    let year = "", group = "";
+    for (const line of raw[f].split("\n")) {
+      const y = line.match(/^### A\.\d+\s*(20\d\d)/);
+      if (y) { year = y[1]; group = ""; continue; }
+      const g = line.match(/^\*\*([一二三四五]、.+?)\*\*\s*$/);
+      if (g) { group = g[1].replace(/（.*/, ""); continue; }
+      const it = line.match(/^(\d+)\.\s+(.+?)(?:\s*→\s*见\s*(.+))?$/);
+      if (it && year) {
+        const q = it[2].replace(/\*\*/g, "").trim();
+        if (q.length < 3) continue;
+        addCard("zhenti", year + " 年", "真题", q, it[3] ? ["答案见 " + it[3].trim()] : [], "", { years: [Number(year)], group });
+      }
+    }
+  }
+}
+
+// 2.8 复试面试题
+{
+  const f = files.find((x) => x.includes("复试"));
+  if (f) {
+    let chapter = "面试";
+    for (const line of raw[f].split("\n")) {
+      if (/^### /.test(line)) { chapter = deckChapter(line.replace(/^### /, "")); continue; }
+      const m = line.match(/^(\d+)\.\s+(.{6,})$/);
+      if (m && /面试高频问题|英语口语/.test(chapter)) {
+        addCard("fushi", chapter, "面试", m[2].replace(/\*\*/g, ""), ["回答结构：观点句 → 2～3 点理由 → 结合现实/自身"], "");
+      }
+    }
+  }
+}
+
+// ---------- 3. 输出 ----------
+const DECK_META = {
+  mingci: { title: "名词解释", desc: "100 条高频名解，4 分/题" },
+  jianda: { title: "简答题", desc: "60 题采分点清单" },
+  lunshu: { title: "论述题", desc: "题库提纲 + 万能结构" },
+  jisuan: { title: "计算题", desc: "8 类公式与例题" },
+  anli:   { title: "案例分析", desc: "高频案例判定 + 满分范例" },
+  yuanli: { title: "保险原理", desc: "教材要点卡片" },
+  jinrong:{ title: "金融学", desc: "黄达教材高频点" },
+  zhenti: { title: "历年真题", desc: "2011/2012 原卷 + 回忆版" },
+  fushi:  { title: "复试面试", desc: "面试题自测" },
+};
+const decks = Object.entries(DECK_META).map(([id, m]) => ({
+  id, title: m.title, desc: m.desc, count: cards.filter((c) => c.deck === id).length,
+}));
+
+const META = { appName: "南财保险 · 435", subtitle: "南京财经大学 0255 保险专硕", builtAt: new Date().toISOString().slice(0, 10), decks, parts, cardCount: cards.length, sectionCount: sections.length };
+
+await mkdir(OUT_JSON, { recursive: true });
+await mkdir(APP_JS, { recursive: true });
+await writeFile(join(OUT_JSON, "cards.json"), JSON.stringify({ META, cards }, null, 1), "utf8");
+await writeFile(join(OUT_JSON, "sections.json"), JSON.stringify({ parts, sections }, null, 1), "utf8");
+const js = [
+  "/* 自动生成，勿手改：由 tools/build-app-data.mjs 解析 src/*.md 生成 */",
+  "export const META = " + JSON.stringify(META) + ";",
+  "export const CARDS = " + JSON.stringify(cards) + ";",
+  "export const SECTIONS = " + JSON.stringify(sections) + ";",
+  "",
+].join("\n");
+await writeFile(join(APP_JS, "data.js"), js, "utf8");
+console.log("cards=" + cards.length + " sections=" + sections.length + " parts=" + parts.length + " bytes=" + js.length);
+console.log(decks.map((d) => d.title + ":" + d.count).join("  "));

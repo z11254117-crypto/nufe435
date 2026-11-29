@@ -1,0 +1,8 @@
+.shots/
+android/assets/
+android/keystore.p12
+.build-android/
+dist/
+data/_bundle.js
+node_modules/
+__pycache__/

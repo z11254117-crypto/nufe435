@@ -1,0 +1,30 @@
+{
+ "name": "南财保险 435 · 背诵卡",
+ "short_name": "南财保险435",
+ "description": "南京财经大学 0255 保险专硕 435 背诵卡片：名解、简答、计算、案例、论述、真题。离线可用。",
+ "start_url": "./index.html",
+ "scope": "./",
+ "display": "standalone",
+ "orientation": "portrait",
+ "background_color": "#f6f4ee",
+ "theme_color": "#0f6b52",
+ "lang": "zh-CN",
+ "icons": [
+  {
+   "src": "icons/icon-192.png",
+   "sizes": "192x192",
+   "type": "image/png"
+  },
+  {
+   "src": "icons/icon-512.png",
+   "sizes": "512x512",
+   "type": "image/png"
+  },
+  {
+   "src": "icons/icon-maskable-512.png",
+   "sizes": "512x512",
+   "type": "image/png",
+   "purpose": "maskable"
+  }
+ ]
+}

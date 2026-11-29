@@ -1,0 +1,78 @@
+name: Android APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "app/**"
+      - "android/**"
+      - "tools/build-android-assets.mjs"
+      - ".github/workflows/android-apk.yml"
+
+permissions:
+  contents: write
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: 数据自检
+        run: |
+          node -e "const s=require('fs').readFileSync('app/js/data.js','utf8');
+          const n=(s.match(/\"q\":/g)||[]).length;
+          console.log('cards', n);
+          if(n < 300) { console.error('卡片数异常'); process.exit(1); }"
+
+      - name: 生成 Android 图标
+        run: python3 -m pip install --quiet pillow && python3 tools/gen-android-icons.py
+
+      - name: 准备签名密钥
+        run: |
+          : > android/keystore.p12
+          if [ -n "$ANDROID_KEYSTORE_B64" ]; then
+            printf '%s' "$ANDROID_KEYSTORE_B64" | base64 -d > android/keystore.p12
+          fi
+        env:
+          ANDROID_KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+
+      - name: 构建 APK
+        run: bash android/build-apk.sh
+
+      - name: 上传 APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: nufe435-apk
+          path: dist/*.apk
+          if-no-files-found: error
+
+      - name: 首次生成的签名密钥留档
+        run: |
+          if [ -f .build-android/nufe435.keystore ]; then
+            cp .build-android/nufe435.keystore dist/nufe435.keystore
+          fi
+
+      - name: 上传签名密钥（仅一次性密钥时存在）
+        uses: actions/upload-artifact@v4
+        with:
+          name: signing-key
+          path: dist/nufe435.keystore
+          if-no-files-found: ignore
+
+      - name: 发布到 Releases
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: apk
+          name: 南财保险435 · APK
+          body: |
+            南京财经大学 0255 保险专硕 435 背诵卡（离线）。
+            下载 nufe435.apk，允许「安装未知来源应用」即可安装。
+          files: dist/nufe435.apk
+          make_latest: true
