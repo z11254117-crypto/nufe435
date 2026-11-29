@@ -6,3 +6,6 @@ dist/
 data/_bundle.js
 node_modules/
 __pycache__/
+.tmp/
+tools/_*.json
+tools/_*.b64
