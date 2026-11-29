@@ -147,6 +147,38 @@
       <p class="muted" id="bookNote" style="padding:0 4px 90px"></p>
     </section>
 
+    <!-- 原文（三份 PDF 书库） -->
+    <section id="view-library" hidden>
+      <div id="libHome">
+        <div class="books-intro">
+          这里是三份 PDF 的<b>原文提取版</b>：<b>金融学（第二版）为主</b>，<b>金融学（第三版）作补充</b>，另有<b>保险学</b>。每章顶部标注来源文件与页码；内容为文字提取，仅供私人复习，请勿外传。
+        </div>
+        <div id="libBooks" class="lib-books"></div>
+        <p class="muted" id="libNote" style="padding:0 4px 90px"></p>
+      </div>
+      <div id="libChapters" hidden>
+        <div class="lib-head">
+          <button id="libBack" class="mini-btn" type="button">‹ 书库</button>
+          <span id="libBookName" class="meta"></span>
+        </div>
+        <div id="libChapterList"></div>
+      </div>
+    </section>
+
+    <!-- 原文阅读 -->
+    <section id="view-bookreader" hidden>
+      <div class="reader-head bk-head">
+        <button id="bkBack" class="back-btn" type="button">‹ 章节</button>
+        <span class="reader-acts">
+          <button id="bkCards" class="mini-btn accent" type="button" hidden>相关卡片</button>
+          <button id="bkPrev" class="mini-btn" type="button">上一章</button>
+          <button id="bkNext" class="mini-btn" type="button">下一章</button>
+        </span>
+        <div id="bkPos" class="bk-pos meta"></div>
+      </div>
+      <article id="bkBody" class="md booktext"></article>
+    </section>
+
     <!-- 目录 -->
     <section id="view-outline" hidden>
       <div class="outline-head">
@@ -208,6 +240,10 @@
       <svg viewBox="0 0 24 24"><path d="M4 5.5A2.5 2.5 0 016.5 3H20v16H6.5A2.5 2.5 0 004 21.5z"/><path d="M8 7h8M8 11h6"/></svg>
       <span>教材</span>
     </button>
+    <button class="tab" data-view="library" aria-pressed="false" type="button">
+      <svg viewBox="0 0 24 24"><path d="M4 19V5a2 2 0 012-2h4v16H6a2 2 0 00-2 2zM20 19V5a2 2 0 00-2-2h-4v16h4a2 2 0 012 2z"/></svg>
+      <span>原文</span>
+    </button>
     <button class="tab" data-view="outline" aria-pressed="false" type="button">
       <svg viewBox="0 0 24 24"><path d="M5 5h14M5 12h14M5 19h9"/></svg>
       <span>目录</span>
@@ -222,7 +258,7 @@
 <div id="searchSheet" class="sheet" hidden>
   <div class="sheet-in">
     <div class="sheet-top">
-      <input id="searchInput" type="search" placeholder="搜卡片 / 章节（如 最大诚信、货币乘数、2021）" autocomplete="off" />
+      <input id="searchInput" type="search" placeholder="搜卡片 / 章节 / 原文（如 最大诚信、货币乘数）" autocomplete="off" />
       <button id="searchClose" class="mini-btn" type="button">关闭</button>
     </div>
     <div id="searchHint" class="search-hint">输入关键词，回车或停顿后自动搜索</div>

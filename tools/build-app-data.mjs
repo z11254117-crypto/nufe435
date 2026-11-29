@@ -341,6 +341,15 @@ const bookStats = BOOKMAP.books.map(function (b) {
     }) };
 });
 
+// ---------- 2.98 三份 PDF 原文（书库） ----------
+let BOOKS = [];
+let BOOKMETA = { files: [], note: "" };
+try {
+  const bj = JSON.parse(await readFile(join(ROOT, "data", "books.json"), "utf8"));
+  BOOKS = bj.books || [];
+  BOOKMETA = { files: BOOKS.map(function (b) { return { id: b.id, name: b.name, file: b.file, pages: b.pages, role: b.role, note: b.note, chapters: b.chapters.length }; }), note: "三份 PDF 原文的文字提取版；金融学（第二版）为主，第三版为补充；仅供私人复习，请勿外传。" };
+} catch (e) { BOOKS = []; }
+
 // ---------- 3. 输出 ----------
 const DECK_META = {
   mingci: { title: "名词解释", desc: "100 条高频名解，4 分/题" },
@@ -358,7 +367,7 @@ const decks = Object.entries(DECK_META).map(([id, m]) => ({
   id, title: m.title, desc: m.desc, count: cards.filter((c) => c.deck === id).length,
 }));
 
-const META = { appName: "南财保险 · 435", subtitle: "南京财经大学 0255 保险专硕", version: "1.3.0", builtAt: new Date().toISOString().slice(0, 10), decks, parts, books: bookStats, cardCount: cards.length, sectionCount: sections.length };
+const META = { appName: "南财保险 · 435", subtitle: "南京财经大学 0255 保险专硕", version: "1.4.0", builtAt: new Date().toISOString().slice(0, 10), decks, parts, books: bookStats, cardCount: cards.length, sectionCount: sections.length };
 
 await mkdir(OUT_JSON, { recursive: true });
 await mkdir(APP_JS, { recursive: true });
@@ -366,9 +375,11 @@ await writeFile(join(OUT_JSON, "cards.json"), JSON.stringify({ META, cards }, nu
 await writeFile(join(OUT_JSON, "sections.json"), JSON.stringify({ parts, sections }, null, 1), "utf8");
 const js = [
   "/* 自动生成，勿手改：由 tools/build-app-data.mjs 解析 src/*.md 生成 */",
-  "export const META = " + JSON.stringify(META) + ";",
+  "export const META = " + JSON.stringify(Object.assign({}, META, { library: BOOKMETA })) + ";",
   "export const CARDS = " + JSON.stringify(cards) + ";",
   "export const SECTIONS = " + JSON.stringify(sections) + ";",
+  "export const BOOKS = " + JSON.stringify(BOOKS) + ";",
+  "export const BOOKMETA = " + JSON.stringify(BOOKMETA) + ";",
   "",
 ].join("\n");
 await writeFile(join(APP_JS, "data.js"), js, "utf8");

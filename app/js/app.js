@@ -1,5 +1,5 @@
 /* 南财保险 435 · 前端逻辑（背诵卡片 + 目录阅读 + 记录） */
-import { META, CARDS, SECTIONS } from "./data.js";
+import { META, CARDS, SECTIONS, BOOKS, BOOKMETA } from "./data.js";
 
 var KEY = "nufe435.v2";
 var FS = [15, 16.5, 18];
@@ -114,7 +114,9 @@ var el = {};
  "readerBack","readerPos","readerPrev","readerNext","readerBody","recStats","deckStats","weakList","weakCount","exportBtn","importBtn","resetBtn",
  "aboutText","searchSheet","searchInput","searchClose","searchHint","searchResults","importInput","toast","stage",
  "examHome","examSession","examResult","startFull","startQuick","examHistory","examHistoryCount","examTimer","examCount","examSheetBtn","examSubmit","examTag","examPts","examQ","examPrev","examNext","examSheet","scoreNum","resultMeta","resultBody","resultDone",
- "drillBar","drillTitle","drillExit","readerDrill","viewBooks","bookList","bookNote","examPauseBtn","examPause","examResume","examReview","wrongChapters","wrongCount"].forEach(function (id) {
+ "drillBar","drillTitle","drillExit","readerDrill","viewBooks","bookList","bookNote",
+ "libHome","libBooks","libNote","libChapters","libBack","libBookName","libChapterList",
+ "viewLibrary","viewBookreader","bkBack","bkPos","bkCards","bkPrev","bkNext","bkBody","examPauseBtn","examPause","examResume","examReview","wrongChapters","wrongCount"].forEach(function (id) {
   el[id] = document.getElementById(id);
 });
 el.viewStudy = document.getElementById("view-study");
@@ -123,6 +125,8 @@ el.viewReader = document.getElementById("view-reader");
 el.viewRecords = document.getElementById("view-records");
 el.viewExam = document.getElementById("view-exam");
 el.viewBooks = document.getElementById("view-books");
+el.viewLibrary = document.getElementById("view-library");
+el.viewBookreader = document.getElementById("view-bookreader");
 function el2(name, parent, cls, html) {
   var e = document.createElement(name);
   if (cls) e.className = cls;
@@ -139,11 +143,15 @@ function setView(v) {
   el.viewRecords.hidden = v !== "records";
   el.viewExam.hidden = v !== "exam";
   el.viewBooks.hidden = v !== "books";
-  document.querySelectorAll(".tab").forEach(function (t) { t.setAttribute("aria-pressed", String(t.dataset.view === (v === "reader" ? "outline" : v))); });
+  el.viewLibrary.hidden = v !== "library";
+  el.viewBookreader.hidden = v !== "bookreader";
+  var tabOf = v === "reader" ? "outline" : (v === "bookreader" ? "library" : v);
+  document.querySelectorAll(".tab").forEach(function (t) { t.setAttribute("aria-pressed", String(t.dataset.view === tabOf)); });
   if (v === "records") renderRecords();
   if (v === "outline") renderOutline();
   if (v === "exam") renderExam(); else stopExamClock();
   if (v === "books") renderBooks();
+  if (v === "library") renderLibrary();
   window.scrollTo(0, 0);
 }
 document.querySelectorAll(".tab").forEach(function (t) { t.addEventListener("click", function () { setView(t.dataset.view); }); });
@@ -313,6 +321,86 @@ el.stage.addEventListener("touchend", function (e) {
   if (dx < 0 && store.idx < queue().length - 1) { store.idx++; save(); renderCard(); }
   else if (dx > 0 && store.idx > 0) { store.idx--; save(); renderCard(); }
 }, { passive: true });
+
+/* ---------- 原文书库（三份 PDF） ---------- */
+function renderLibrary() {
+  el.libHome.hidden = false;
+  el.libChapters.hidden = true;
+  el.libBooks.innerHTML = "";
+  BOOKS.forEach(function (b, bi) {
+    var btn = document.createElement("button");
+    btn.type = "button"; btn.className = "libbook";
+    var roleHtml = b.role ? "<span class='role " + (b.role === "主" ? "main" : "sub") + "'>" + esc(b.role) + "</span>" : "";
+    btn.innerHTML = "<div class='lt'><h3>" + esc(b.name) + "</h3>" + roleHtml + "</div>" +
+      "<p>" + b.chapters.length + " 章 · 共 " + b.pages + " 页 · " + esc(b.note) + "<br>来源文件：" + esc(b.file) + "</p>";
+    btn.addEventListener("click", function () { renderBookChapters(bi); });
+    el.libBooks.appendChild(btn);
+  });
+  if (store.bookPos && BOOKS[store.bookPos.b]) {
+    var b0 = BOOKS[store.bookPos.b], c0 = b0.chapters[store.bookPos.c];
+    if (c0) {
+      var cont = document.createElement("button");
+      cont.type = "button"; cont.className = "continue";
+      cont.innerHTML = "继续阅读 · " + esc(b0.name) + " · " + esc(c0.label + " " + c0.title) + " <i>上次位置</i>";
+      cont.addEventListener("click", function () { openBookChapter(store.bookPos.b, store.bookPos.c); });
+      el.libBooks.insertBefore(cont, el.libBooks.firstChild);
+    }
+  }
+  el.libNote.textContent = (META.library && META.library.note) || "";
+}
+function renderBookChapters(bi) {
+  var b = BOOKS[bi];
+  el.libHome.hidden = true;
+  el.libChapters.hidden = false;
+  el.libBookName.textContent = b.name + " · " + b.chapters.length + " 章";
+  el.libChapterList.innerHTML = "";
+  b.chapters.forEach(function (c, ci) {
+    var btn = document.createElement("button");
+    btn.type = "button"; btn.className = "lib-ch";
+    btn.innerHTML = "<span class='lno'>" + esc(c.label) + "</span><span class='lt2'>" + esc(c.title) + "</span><span class='lp'>P" + c.from + (c.to > c.from ? "–P" + c.to : "") + "</span>";
+    btn.addEventListener("click", function () { openBookChapter(bi, ci); });
+    el.libChapterList.appendChild(btn);
+  });
+}
+function matchBookCards(title) {
+  var t = String(title || "").replace(/[（(].*?[)）]/g, "").replace(/[·\s]/g, "");
+  if (!t || !META.books) return null;
+  for (var i = 0; i < META.books.length; i++) {
+    var b = META.books[i];
+    for (var j = 0; j < b.chapters.length; j++) {
+      var ch = b.chapters[j], ct = ch.title.replace(/\s/g, "");
+      if (!ch.count) continue;
+      if (t.indexOf(ct) >= 0 || ct.indexOf(t) >= 0) return { book: b, ch: ch };
+    }
+  }
+  return null;
+}
+function openBookChapter(bi, ci) {
+  var b = BOOKS[bi], c = b.chapters[ci];
+  if (!b || !c) return;
+  store.bookPos = { b: bi, c: ci }; save();
+  el.bkPos.textContent = b.name + " · " + c.label + " · " + (ci + 1) + "/" + b.chapters.length;
+  var src = "<div class='srcline'>来源：《" + esc(b.name) + "》（文件：" + esc(b.file) + "）" + c.label + (c.to > c.from ? " · P" + c.from + "–P" + c.to : " · P" + c.from) + " · " + esc(b.note) + " · 文字由 PDF 提取，仅供私人复习</div>";
+  var paras = String(c.text || "").split("\n").filter(function (x) { return x.trim(); });
+  var body = paras.map(function (p) { return "<p>" + inline(p) + "</p>"; }).join("");
+  el.bkBody.innerHTML = "<h2>" + esc(c.label + " " + c.title) + "</h2>" + src + body;
+  el.bkPrev.disabled = ci <= 0; el.bkNext.disabled = ci >= b.chapters.length - 1;
+  el.bkPrev.style.opacity = el.bkPrev.disabled ? .4 : 1;
+  el.bkNext.style.opacity = el.bkNext.disabled ? .4 : 1;
+  var m = matchBookCards(c.title);
+  el.bkCards.hidden = !m;
+  el.bkCards.onclick = function () { if (m) startBookDrill(m.book.id, m.ch.no, m.ch.title); };
+  setView("bookreader");
+  window.scrollTo(0, 0);
+}
+el.libBack.addEventListener("click", function () { renderLibrary(); });
+el.bkBack.addEventListener("click", function () { renderBookChapters(store.bookPos ? store.bookPos.b : 0); setView("library"); });
+el.bkPrev.addEventListener("click", function () { if (store.bookPos && store.bookPos.c > 0) openBookChapter(store.bookPos.b, store.bookPos.c - 1); });
+el.bkNext.addEventListener("click", function () {
+  if (!store.bookPos) return;
+  var b = BOOKS[store.bookPos.b];
+  if (b && store.bookPos.c < b.chapters.length - 1) openBookChapter(store.bookPos.b, store.bookPos.c + 1);
+});
 
 /* ---------- 教材（按参考书目） ---------- */
 function bookCards(book, no) { return CARDS.filter(function (c) { return c.book === book && c.bn === no; }); }
@@ -530,6 +618,11 @@ el.importInput.addEventListener("change", function () {
 window.__nufeImport = function (raw) { return importMarks(raw); };
 window.__nufeBack = function () {
   if (!el.searchSheet.hidden) { closeSearch(); return true; }
+  if (view === "bookreader") { setView("library"); if (store.bookPos) renderBookChapters(store.bookPos.b); return true; }
+  if (view === "library") {
+    if (!el.libChapters.hidden) { renderLibrary(); return true; }
+    setView("study"); return true;
+  }
   if (view !== "study") { setView("study"); return true; }
   return false;
 };
@@ -543,6 +636,12 @@ var IDX = CARDS.map(function (c) {
   return (c.q + " " + c.chapter + " " + c.type + " " + (c.answer || []).join(" ") + " " + (c.detail || "") + " " + ((c.years || []).join(" "))).toLowerCase();
 });
 var SIDX = SECTIONS.map(function (s) { return (s.title + " " + s.part + " " + s.md).toLowerCase(); });
+var BIDX = [];
+BOOKS.forEach(function (b, bi) {
+  b.chapters.forEach(function (c, ci) {
+    BIDX.push({ b: bi, c: ci, book: b.name, label: c.label, title: c.title, from: c.from, to: c.to, text: (c.label + " " + c.title + " " + c.text).toLowerCase() });
+  });
+});
 var searchTimer = null;
 function openSearch() { el.searchSheet.hidden = false; el.searchInput.value = ""; el.searchResults.innerHTML = ""; el.searchHint.textContent = "输入关键词，回车或停顿后自动搜索"; setTimeout(function () { el.searchInput.focus(); }, 60); }
 function closeSearch() { el.searchSheet.hidden = true; }
@@ -570,13 +669,22 @@ function doSearch(raw) {
   }
   var shits = [];
   for (var j = 0; j < SIDX.length; j++) { if (SIDX[j].indexOf(q) >= 0) shits.push(SECTIONS[j]); if (shits.length >= 12) break; }
-  el.searchHint.textContent = "卡片 " + hits.length + " 条 · 章节 " + shits.length + " 节" + (hits.length >= 40 ? "（只显示前 40）" : "");
+  var bhits = [];
+  for (var k = 0; k < BIDX.length; k++) { if (BIDX[k].text.indexOf(q) >= 0) bhits.push(BIDX[k]); if (bhits.length >= 15) break; }
+  el.searchHint.textContent = "卡片 " + hits.length + " · 章节 " + shits.length + " · 原文 " + bhits.length + (hits.length >= 40 ? "（卡片只显示前 40）" : "");
   el.searchResults.innerHTML = "";
   shits.forEach(function (s) {
     var b = document.createElement("button");
     b.type = "button"; b.className = "sr";
     b.innerHTML = "<b>" + hl(s.title, q) + "</b><i>章节 · " + esc(s.part) + "</i>";
     b.addEventListener("click", function () { closeSearch(); openSection(SECTIONS.indexOf(s)); });
+    el.searchResults.appendChild(b);
+  });
+  bhits.forEach(function (it) {
+    var b = document.createElement("button");
+    b.type = "button"; b.className = "sr";
+    b.innerHTML = "<b>" + hl(it.label + " " + it.title, q) + "</b><i>原文 · " + esc(it.book) + " · P" + it.from + (it.to > it.from ? "–P" + it.to : "") + "</i>";
+    b.addEventListener("click", function () { closeSearch(); openBookChapter(it.b, it.c); });
     el.searchResults.appendChild(b);
   });
   hits.forEach(function (c) {

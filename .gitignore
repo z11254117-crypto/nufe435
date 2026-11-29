@@ -9,3 +9,4 @@ __pycache__/
 .tmp/
 tools/_*.json
 tools/_*.b64
+data/books-src/
