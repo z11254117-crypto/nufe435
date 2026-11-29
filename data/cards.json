@@ -2,7 +2,7 @@
  "META": {
   "appName": "南财保险 · 435",
   "subtitle": "南京财经大学 0255 保险专硕",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "builtAt": "2026-11-29",
   "decks": [
    {
@@ -54,6 +54,12 @@
     "count": 23
    },
    {
+    "id": "gongshi",
+    "title": "公式速记",
+    "desc": "口算 / 通勤速刷",
+    "count": 45
+   },
+   {
     "id": "fushi",
     "title": "复试面试",
     "desc": "面试题自测",
@@ -68,6 +74,7 @@
    "三、435 保险学原理（约占 60%，论述与案例的主战场）",
    "四、435 金融学基础（约占 40%）",
    "五、计算题专项（40 分，4 题；拿满分靠这一节）",
+   "公式速记卡（口算 / 通勤速刷）",
    "六、案例分析题专项（30 分，3 题×10 分）",
    "七、名词解释速记 100 条（20 分 5 题×4 分，必须有话说）",
    "八、简答题必背清单（30 分，5 题×6 分）",
@@ -79,8 +86,8 @@
    "附录 A｜历年真题汇编（可考到的原卷与回忆版）",
    "附录 B｜来源清单与可信度说明"
   ],
-  "cardCount": 459,
-  "sectionCount": 100
+  "cardCount": 504,
+  "sectionCount": 105
  },
  "cards": [
   {
@@ -4964,6 +4971,546 @@
   },
   {
    "id": "c396",
+   "deck": "gongshi",
+   "chapter": "赔偿计算",
+   "type": "公式",
+   "q": "比例赔偿",
+   "answer": [
+    "赔款 = 实际损失 × 保险金额 ÷ 保险价值（不足额保险），且不超过保险金额"
+   ],
+   "detail": "",
+   "area": "bao"
+  },
+  {
+   "id": "c397",
+   "deck": "gongshi",
+   "chapter": "赔偿计算",
+   "type": "公式",
+   "q": "第一危险赔偿",
+   "answer": [
+    "保险金额内按实际损失全额赔，超过保额部分不赔（家财险常用）"
+   ],
+   "detail": "",
+   "area": "bao"
+  },
+  {
+   "id": "c398",
+   "deck": "gongshi",
+   "chapter": "赔偿计算",
+   "type": "公式",
+   "q": "限额赔偿",
+   "answer": [
+    "赔款 = min（实际损失，约定限额）；责任险再扣免赔额"
+   ],
+   "detail": "",
+   "area": "bao"
+  },
+  {
+   "id": "c399",
+   "deck": "gongshi",
+   "chapter": "赔偿计算",
+   "type": "公式",
+   "q": "免赔额",
+   "answer": [
+    "赔款 =（损失 − 绝对免赔额）× 赔付比例"
+   ],
+   "detail": "",
+   "area": "bao"
+  },
+  {
+   "id": "c400",
+   "deck": "gongshi",
+   "chapter": "赔偿计算",
+   "type": "公式",
+   "q": "施救费用",
+   "answer": [
+    "在保险标的损失赔偿金额以外另行计算，最高不超过保险金额"
+   ],
+   "detail": "",
+   "area": "bao"
+  },
+  {
+   "id": "c401",
+   "deck": "gongshi",
+   "chapter": "赔偿计算",
+   "type": "公式",
+   "q": "超额保险",
+   "answer": [
+    "超过保险价值的部分无效，保险人应退还相应保险费"
+   ],
+   "detail": "",
+   "area": "bao"
+  },
+  {
+   "id": "c402",
+   "deck": "gongshi",
+   "chapter": "赔偿计算",
+   "type": "公式",
+   "q": "不足额保险的赔付上限",
+   "answer": [
+    "以实际损失、保险金额、保险利益三者最小者为限"
+   ],
+   "detail": "",
+   "area": "bao"
+  },
+  {
+   "id": "c403",
+   "deck": "gongshi",
+   "chapter": "重复保险",
+   "type": "公式",
+   "q": "比例责任分摊",
+   "answer": [
+    "某保险人赔款 = 损失 × 该保险人保额 ÷ 各保险人保额之和"
+   ],
+   "detail": "",
+   "area": "bao"
+  },
+  {
+   "id": "c404",
+   "deck": "gongshi",
+   "chapter": "重复保险",
+   "type": "公式",
+   "q": "限额责任分摊",
+   "answer": [
+    "某保险人赔款 = 损失 × 该保险人独立应赔限额 ÷ 各限额之和"
+   ],
+   "detail": "",
+   "area": "bao"
+  },
+  {
+   "id": "c405",
+   "deck": "gongshi",
+   "chapter": "重复保险",
+   "type": "公式",
+   "q": "顺序责任分摊",
+   "answer": [
+    "按订约先后依次赔付，赔完保险价值为止"
+   ],
+   "detail": "",
+   "area": "bao"
+  },
+  {
+   "id": "c406",
+   "deck": "gongshi",
+   "chapter": "重复保险",
+   "type": "公式",
+   "q": "重复保险",
+   "answer": [
+    "各保险人赔偿总和不得超过保险价值"
+   ],
+   "detail": "",
+   "area": "bao"
+  },
+  {
+   "id": "c407",
+   "deck": "gongshi",
+   "chapter": "费率与保费",
+   "type": "公式",
+   "q": "保额损失率",
+   "answer": [
+    "赔款总额 ÷ 保险金额总额 × 100%"
+   ],
+   "detail": "",
+   "area": "bao"
+  },
+  {
+   "id": "c408",
+   "deck": "gongshi",
+   "chapter": "费率与保费",
+   "type": "公式",
+   "q": "纯费率",
+   "answer": [
+    "保额损失率 ×（1 + 安全系数）"
+   ],
+   "detail": "",
+   "area": "bao"
+  },
+  {
+   "id": "c409",
+   "deck": "gongshi",
+   "chapter": "费率与保费",
+   "type": "公式",
+   "q": "毛费率",
+   "answer": [
+    "纯费率 + 附加费率"
+   ],
+   "detail": "",
+   "area": "bao"
+  },
+  {
+   "id": "c410",
+   "deck": "gongshi",
+   "chapter": "费率与保费",
+   "type": "公式",
+   "q": "毛保费",
+   "answer": [
+    "纯保费 ÷（1 − 附加费用率）"
+   ],
+   "detail": "",
+   "area": "bao"
+  },
+  {
+   "id": "c411",
+   "deck": "gongshi",
+   "chapter": "费率与保费",
+   "type": "公式",
+   "q": "保费",
+   "answer": [
+    "保险金额 × 毛费率"
+   ],
+   "detail": "",
+   "area": "bao"
+  },
+  {
+   "id": "c412",
+   "deck": "gongshi",
+   "chapter": "费率与保费",
+   "type": "公式",
+   "q": "赔付率",
+   "answer": [
+    "赔款支出 ÷ 保费收入 × 100%"
+   ],
+   "detail": "",
+   "area": "bao"
+  },
+  {
+   "id": "c413",
+   "deck": "gongshi",
+   "chapter": "费率与保费",
+   "type": "公式",
+   "q": "费用率",
+   "answer": [
+    "费用支出 ÷ 保费收入 × 100%"
+   ],
+   "detail": "",
+   "area": "bao"
+  },
+  {
+   "id": "c414",
+   "deck": "gongshi",
+   "chapter": "费率与保费",
+   "type": "公式",
+   "q": "综合成本率",
+   "answer": [
+    "赔付率 + 费用率（低于 100% 为承保盈利）"
+   ],
+   "detail": "",
+   "area": "bao"
+  },
+  {
+   "id": "c415",
+   "deck": "gongshi",
+   "chapter": "人身险精算",
+   "type": "公式",
+   "q": "折现因子",
+   "answer": [
+    "v = 1 ÷（1 + i）"
+   ],
+   "detail": "",
+   "area": "bao"
+  },
+  {
+   "id": "c416",
+   "deck": "gongshi",
+   "chapter": "人身险精算",
+   "type": "公式",
+   "q": "定期寿险趸缴纯保费",
+   "answer": [
+    "Σ v^(k+1) × d(x+k) ÷ l(x)，k 从 0 到 n−1"
+   ],
+   "detail": "",
+   "area": "bao"
+  },
+  {
+   "id": "c417",
+   "deck": "gongshi",
+   "chapter": "人身险精算",
+   "type": "公式",
+   "q": "生存保险（n 年）纯保费",
+   "answer": [
+    "v^n × l(x+n) ÷ l(x)"
+   ],
+   "detail": "",
+   "area": "bao"
+  },
+  {
+   "id": "c418",
+   "deck": "gongshi",
+   "chapter": "人身险精算",
+   "type": "公式",
+   "q": "两全保险",
+   "answer": [
+    "定期寿险 + 生存保险"
+   ],
+   "detail": "",
+   "area": "bao"
+  },
+  {
+   "id": "c419",
+   "deck": "gongshi",
+   "chapter": "人身险精算",
+   "type": "公式",
+   "q": "趸缴纯保费",
+   "answer": [
+    "保险金额 × 上述系数"
+   ],
+   "detail": "",
+   "area": "bao"
+  },
+  {
+   "id": "c420",
+   "deck": "gongshi",
+   "chapter": "人身险精算",
+   "type": "公式",
+   "q": "责任准备金",
+   "answer": [
+    "未来给付现值 − 未来保费现值"
+   ],
+   "detail": "",
+   "area": "bao"
+  },
+  {
+   "id": "c421",
+   "deck": "gongshi",
+   "chapter": "人身险精算",
+   "type": "公式",
+   "q": "现金价值",
+   "answer": [
+    "≈ 责任准备金 − 退保费用"
+   ],
+   "detail": "",
+   "area": "bao"
+  },
+  {
+   "id": "c422",
+   "deck": "gongshi",
+   "chapter": "人身险精算",
+   "type": "公式",
+   "q": "偿付能力充足率",
+   "answer": [
+    "实际资本 ÷ 最低资本"
+   ],
+   "detail": "",
+   "area": "bao"
+  },
+  {
+   "id": "c423",
+   "deck": "gongshi",
+   "chapter": "金融计算",
+   "type": "公式",
+   "q": "单利终值",
+   "answer": [
+    "F = P ×（1 + i·n）"
+   ],
+   "detail": "",
+   "area": "jin"
+  },
+  {
+   "id": "c424",
+   "deck": "gongshi",
+   "chapter": "金融计算",
+   "type": "公式",
+   "q": "复利终值",
+   "answer": [
+    "F = P ×（1 + i)^n"
+   ],
+   "detail": "",
+   "area": "jin"
+  },
+  {
+   "id": "c425",
+   "deck": "gongshi",
+   "chapter": "金融计算",
+   "type": "公式",
+   "q": "复利现值",
+   "answer": [
+    "P = F ÷（1 + i)^n"
+   ],
+   "detail": "",
+   "area": "jin"
+  },
+  {
+   "id": "c426",
+   "deck": "gongshi",
+   "chapter": "金融计算",
+   "type": "公式",
+   "q": "实际年利率",
+   "answer": [
+    "（1 + r ÷ m)^m − 1"
+   ],
+   "detail": "",
+   "area": "jin"
+  },
+  {
+   "id": "c427",
+   "deck": "gongshi",
+   "chapter": "金融计算",
+   "type": "公式",
+   "q": "年金现值",
+   "answer": [
+    "A × [1 −（1+i)^(−n)] ÷ i"
+   ],
+   "detail": "",
+   "area": "jin"
+  },
+  {
+   "id": "c428",
+   "deck": "gongshi",
+   "chapter": "金融计算",
+   "type": "公式",
+   "q": "年金终值",
+   "answer": [
+    "A × [（1+i)^n − 1] ÷ i"
+   ],
+   "detail": "",
+   "area": "jin"
+  },
+  {
+   "id": "c429",
+   "deck": "gongshi",
+   "chapter": "金融计算",
+   "type": "公式",
+   "q": "真实利率",
+   "answer": [
+    "≈ 名义利率 − 通货膨胀率（费雪效应）"
+   ],
+   "detail": "",
+   "area": "jin"
+  },
+  {
+   "id": "c430",
+   "deck": "gongshi",
+   "chapter": "金融计算",
+   "type": "公式",
+   "q": "债券价格",
+   "answer": [
+    "Σ 票面利息 ÷（1+r)^t + 面值 ÷（1+r)^n"
+   ],
+   "detail": "",
+   "area": "jin"
+  },
+  {
+   "id": "c431",
+   "deck": "gongshi",
+   "chapter": "金融计算",
+   "type": "公式",
+   "q": "零息债到期收益率",
+   "answer": [
+    "（面值 ÷ 价格)^(1/n) − 1"
+   ],
+   "detail": "",
+   "area": "jin"
+  },
+  {
+   "id": "c432",
+   "deck": "gongshi",
+   "chapter": "金融计算",
+   "type": "公式",
+   "q": "股票估值（戈登模型）",
+   "answer": [
+    "下期股利 ÷（必要收益率 − 增长率）"
+   ],
+   "detail": "",
+   "area": "jin"
+  },
+  {
+   "id": "c433",
+   "deck": "gongshi",
+   "chapter": "金融计算",
+   "type": "公式",
+   "q": "贴现息",
+   "answer": [
+    "票面金额 × 贴现率 × 贴现期 ÷ 360"
+   ],
+   "detail": "",
+   "area": "jin"
+  },
+  {
+   "id": "c434",
+   "deck": "gongshi",
+   "chapter": "金融计算",
+   "type": "公式",
+   "q": "贴现额",
+   "answer": [
+    "票面金额 − 贴现息"
+   ],
+   "detail": "",
+   "area": "jin"
+  },
+  {
+   "id": "c435",
+   "deck": "gongshi",
+   "chapter": "金融计算",
+   "type": "公式",
+   "q": "货币乘数",
+   "answer": [
+    "m =（1 + c）÷（rd + e + c），c 现金漏损率、e 超额准备金率"
+   ],
+   "detail": "",
+   "area": "jin"
+  },
+  {
+   "id": "c436",
+   "deck": "gongshi",
+   "chapter": "金融计算",
+   "type": "公式",
+   "q": "货币供给",
+   "answer": [
+    "M = 基础货币 B × m"
+   ],
+   "detail": "",
+   "area": "jin"
+  },
+  {
+   "id": "c437",
+   "deck": "gongshi",
+   "chapter": "金融计算",
+   "type": "公式",
+   "q": "派生存款",
+   "answer": [
+    "原始存款 ×（1 ÷ 法定准备金率）− 原始存款"
+   ],
+   "detail": "",
+   "area": "jin"
+  },
+  {
+   "id": "c438",
+   "deck": "gongshi",
+   "chapter": "金融计算",
+   "type": "公式",
+   "q": "利率敏感性缺口",
+   "answer": [
+    "利率敏感性资产 − 利率敏感性负债"
+   ],
+   "detail": "",
+   "area": "jin"
+  },
+  {
+   "id": "c439",
+   "deck": "gongshi",
+   "chapter": "金融计算",
+   "type": "公式",
+   "q": "净利息收入变动",
+   "answer": [
+    "≈ 缺口 × 利率变动幅度"
+   ],
+   "detail": "",
+   "area": "jin"
+  },
+  {
+   "id": "c440",
+   "deck": "gongshi",
+   "chapter": "金融计算",
+   "type": "公式",
+   "q": "久期缺口",
+   "answer": [
+    "≈ 资产久期 −（负债 ÷ 资产）× 负债久期"
+   ],
+   "detail": "",
+   "area": "jin"
+  },
+  {
+   "id": "c441",
    "deck": "zhenti",
    "chapter": "2021 年",
    "type": "真题",
@@ -4979,7 +5526,7 @@
    "area": "bao"
   },
   {
-   "id": "c397",
+   "id": "c442",
    "deck": "zhenti",
    "chapter": "2021 年",
    "type": "真题",
@@ -4995,7 +5542,7 @@
    "area": "bao"
   },
   {
-   "id": "c398",
+   "id": "c443",
    "deck": "zhenti",
    "chapter": "2021 年",
    "type": "真题",
@@ -5011,7 +5558,7 @@
    "area": "bao"
   },
   {
-   "id": "c399",
+   "id": "c444",
    "deck": "zhenti",
    "chapter": "2021 年",
    "type": "真题",
@@ -5027,7 +5574,7 @@
    "area": "bao"
   },
   {
-   "id": "c400",
+   "id": "c445",
    "deck": "zhenti",
    "chapter": "2021 年",
    "type": "真题",
@@ -5043,7 +5590,7 @@
    "area": "bao"
   },
   {
-   "id": "c401",
+   "id": "c446",
    "deck": "zhenti",
    "chapter": "2021 年",
    "type": "真题",
@@ -5059,7 +5606,7 @@
    "area": "bao"
   },
   {
-   "id": "c402",
+   "id": "c447",
    "deck": "zhenti",
    "chapter": "2021 年",
    "type": "真题",
@@ -5075,7 +5622,7 @@
    "area": "bao"
   },
   {
-   "id": "c403",
+   "id": "c448",
    "deck": "zhenti",
    "chapter": "2021 年",
    "type": "真题",
@@ -5091,7 +5638,7 @@
    "area": "bao"
   },
   {
-   "id": "c404",
+   "id": "c449",
    "deck": "zhenti",
    "chapter": "2021 年",
    "type": "真题",
@@ -5107,7 +5654,7 @@
    "area": "bao"
   },
   {
-   "id": "c405",
+   "id": "c450",
    "deck": "zhenti",
    "chapter": "2021 年",
    "type": "真题",
@@ -5123,7 +5670,7 @@
    "area": "bao"
   },
   {
-   "id": "c406",
+   "id": "c451",
    "deck": "zhenti",
    "chapter": "2021 年",
    "type": "真题",
@@ -5139,7 +5686,7 @@
    "area": "bao"
   },
   {
-   "id": "c407",
+   "id": "c452",
    "deck": "zhenti",
    "chapter": "2021 年",
    "type": "真题",
@@ -5155,7 +5702,7 @@
    "area": "bao"
   },
   {
-   "id": "c408",
+   "id": "c453",
    "deck": "zhenti",
    "chapter": "2021 年",
    "type": "真题",
@@ -5171,7 +5718,7 @@
    "area": "bao"
   },
   {
-   "id": "c409",
+   "id": "c454",
    "deck": "zhenti",
    "chapter": "2021 年",
    "type": "真题",
@@ -5187,7 +5734,7 @@
    "area": "bao"
   },
   {
-   "id": "c410",
+   "id": "c455",
    "deck": "zhenti",
    "chapter": "2021 年",
    "type": "真题",
@@ -5203,7 +5750,7 @@
    "area": "bao"
   },
   {
-   "id": "c411",
+   "id": "c456",
    "deck": "zhenti",
    "chapter": "2021 年",
    "type": "真题",
@@ -5219,7 +5766,7 @@
    "area": "bao"
   },
   {
-   "id": "c412",
+   "id": "c457",
    "deck": "zhenti",
    "chapter": "2021 年",
    "type": "真题",
@@ -5235,7 +5782,7 @@
    "area": "bao"
   },
   {
-   "id": "c413",
+   "id": "c458",
    "deck": "zhenti",
    "chapter": "2021 年",
    "type": "真题",
@@ -5251,7 +5798,7 @@
    "area": "bao"
   },
   {
-   "id": "c414",
+   "id": "c459",
    "deck": "zhenti",
    "chapter": "2021 年",
    "type": "真题",
@@ -5267,7 +5814,7 @@
    "area": "bao"
   },
   {
-   "id": "c415",
+   "id": "c460",
    "deck": "zhenti",
    "chapter": "2021 年",
    "type": "真题",
@@ -5283,7 +5830,7 @@
    "area": "bao"
   },
   {
-   "id": "c416",
+   "id": "c461",
    "deck": "zhenti",
    "chapter": "2011 年",
    "type": "真题",
@@ -5297,7 +5844,7 @@
    "area": "bao"
   },
   {
-   "id": "c417",
+   "id": "c462",
    "deck": "zhenti",
    "chapter": "2011 年",
    "type": "真题",
@@ -5311,7 +5858,7 @@
    "area": "bao"
   },
   {
-   "id": "c418",
+   "id": "c463",
    "deck": "zhenti",
    "chapter": "2011 年",
    "type": "真题",
@@ -5325,7 +5872,7 @@
    "area": "bao"
   },
   {
-   "id": "c419",
+   "id": "c464",
    "deck": "fushi",
    "chapter": "面试高频问题（背答案要点，不要背稿）",
    "type": "面试",
@@ -5337,7 +5884,7 @@
    "area": "bao"
   },
   {
-   "id": "c420",
+   "id": "c465",
    "deck": "fushi",
    "chapter": "面试高频问题（背答案要点，不要背稿）",
    "type": "面试",
@@ -5349,7 +5896,7 @@
    "area": "bao"
   },
   {
-   "id": "c421",
+   "id": "c466",
    "deck": "fushi",
    "chapter": "面试高频问题（背答案要点，不要背稿）",
    "type": "面试",
@@ -5361,7 +5908,7 @@
    "area": "bao"
   },
   {
-   "id": "c422",
+   "id": "c467",
    "deck": "fushi",
    "chapter": "面试高频问题（背答案要点，不要背稿）",
    "type": "面试",
@@ -5373,7 +5920,7 @@
    "area": "bao"
   },
   {
-   "id": "c423",
+   "id": "c468",
    "deck": "fushi",
    "chapter": "面试高频问题（背答案要点，不要背稿）",
    "type": "面试",
@@ -5385,7 +5932,7 @@
    "area": "bao"
   },
   {
-   "id": "c424",
+   "id": "c469",
    "deck": "fushi",
    "chapter": "面试高频问题（背答案要点，不要背稿）",
    "type": "面试",
@@ -5397,7 +5944,7 @@
    "area": "bao"
   },
   {
-   "id": "c425",
+   "id": "c470",
    "deck": "fushi",
    "chapter": "面试高频问题（背答案要点，不要背稿）",
    "type": "面试",
@@ -5409,7 +5956,7 @@
    "area": "bao"
   },
   {
-   "id": "c426",
+   "id": "c471",
    "deck": "fushi",
    "chapter": "面试高频问题（背答案要点，不要背稿）",
    "type": "面试",
@@ -5421,7 +5968,7 @@
    "area": "bao"
   },
   {
-   "id": "c427",
+   "id": "c472",
    "deck": "fushi",
    "chapter": "面试高频问题（背答案要点，不要背稿）",
    "type": "面试",
@@ -5433,7 +5980,7 @@
    "area": "bao"
   },
   {
-   "id": "c428",
+   "id": "c473",
    "deck": "fushi",
    "chapter": "面试高频问题（背答案要点，不要背稿）",
    "type": "面试",
@@ -5445,7 +5992,7 @@
    "area": "bao"
   },
   {
-   "id": "c429",
+   "id": "c474",
    "deck": "fushi",
    "chapter": "面试高频问题（背答案要点，不要背稿）",
    "type": "面试",
@@ -5457,7 +6004,7 @@
    "area": "bao"
   },
   {
-   "id": "c430",
+   "id": "c475",
    "deck": "fushi",
    "chapter": "面试高频问题（背答案要点，不要背稿）",
    "type": "面试",
@@ -5469,7 +6016,7 @@
    "area": "bao"
   },
   {
-   "id": "c431",
+   "id": "c476",
    "deck": "fushi",
    "chapter": "面试高频问题（背答案要点，不要背稿）",
    "type": "面试",
@@ -5481,7 +6028,7 @@
    "area": "bao"
   },
   {
-   "id": "c432",
+   "id": "c477",
    "deck": "fushi",
    "chapter": "面试高频问题（背答案要点，不要背稿）",
    "type": "面试",
@@ -5493,7 +6040,7 @@
    "area": "bao"
   },
   {
-   "id": "c433",
+   "id": "c478",
    "deck": "fushi",
    "chapter": "面试高频问题（背答案要点，不要背稿）",
    "type": "面试",
@@ -5505,7 +6052,7 @@
    "area": "bao"
   },
   {
-   "id": "c434",
+   "id": "c479",
    "deck": "fushi",
    "chapter": "面试高频问题（背答案要点，不要背稿）",
    "type": "面试",
@@ -5517,7 +6064,7 @@
    "area": "bao"
   },
   {
-   "id": "c435",
+   "id": "c480",
    "deck": "fushi",
    "chapter": "面试高频问题（背答案要点，不要背稿）",
    "type": "面试",
@@ -5529,7 +6076,7 @@
    "area": "bao"
   },
   {
-   "id": "c436",
+   "id": "c481",
    "deck": "fushi",
    "chapter": "面试高频问题（背答案要点，不要背稿）",
    "type": "面试",
@@ -5541,7 +6088,7 @@
    "area": "bao"
   },
   {
-   "id": "c437",
+   "id": "c482",
    "deck": "fushi",
    "chapter": "面试高频问题（背答案要点，不要背稿）",
    "type": "面试",
@@ -5553,7 +6100,7 @@
    "area": "bao"
   },
   {
-   "id": "c438",
+   "id": "c483",
    "deck": "fushi",
    "chapter": "面试高频问题（背答案要点，不要背稿）",
    "type": "面试",
@@ -5565,7 +6112,7 @@
    "area": "bao"
   },
   {
-   "id": "c439",
+   "id": "c484",
    "deck": "fushi",
    "chapter": "面试高频问题（背答案要点，不要背稿）",
    "type": "面试",
@@ -5577,7 +6124,7 @@
    "area": "bao"
   },
   {
-   "id": "c440",
+   "id": "c485",
    "deck": "fushi",
    "chapter": "面试高频问题（背答案要点，不要背稿）",
    "type": "面试",
@@ -5589,7 +6136,7 @@
    "area": "bao"
   },
   {
-   "id": "c441",
+   "id": "c486",
    "deck": "fushi",
    "chapter": "面试高频问题（背答案要点，不要背稿）",
    "type": "面试",
@@ -5601,7 +6148,7 @@
    "area": "bao"
   },
   {
-   "id": "c442",
+   "id": "c487",
    "deck": "fushi",
    "chapter": "面试高频问题（背答案要点，不要背稿）",
    "type": "面试",
@@ -5613,7 +6160,7 @@
    "area": "bao"
   },
   {
-   "id": "c443",
+   "id": "c488",
    "deck": "fushi",
    "chapter": "面试高频问题（背答案要点，不要背稿）",
    "type": "面试",
@@ -5625,7 +6172,7 @@
    "area": "bao"
   },
   {
-   "id": "c444",
+   "id": "c489",
    "deck": "fushi",
    "chapter": "面试高频问题（背答案要点，不要背稿）",
    "type": "面试",
@@ -5637,7 +6184,7 @@
    "area": "bao"
   },
   {
-   "id": "c445",
+   "id": "c490",
    "deck": "fushi",
    "chapter": "面试高频问题（背答案要点，不要背稿）",
    "type": "面试",
@@ -5649,7 +6196,7 @@
    "area": "bao"
   },
   {
-   "id": "c446",
+   "id": "c491",
    "deck": "fushi",
    "chapter": "面试高频问题（背答案要点，不要背稿）",
    "type": "面试",
@@ -5661,7 +6208,7 @@
    "area": "bao"
   },
   {
-   "id": "c447",
+   "id": "c492",
    "deck": "fushi",
    "chapter": "面试高频问题（背答案要点，不要背稿）",
    "type": "面试",
@@ -5673,7 +6220,7 @@
    "area": "bao"
   },
   {
-   "id": "c448",
+   "id": "c493",
    "deck": "fushi",
    "chapter": "面试高频问题（背答案要点，不要背稿）",
    "type": "面试",
@@ -5685,7 +6232,7 @@
    "area": "bao"
   },
   {
-   "id": "c449",
+   "id": "c494",
    "deck": "fushi",
    "chapter": "英语口语准备（10 个必背话题）",
    "type": "面试",
@@ -5697,7 +6244,7 @@
    "area": "bao"
   },
   {
-   "id": "c450",
+   "id": "c495",
    "deck": "fushi",
    "chapter": "英语口语准备（10 个必背话题）",
    "type": "面试",
@@ -5709,7 +6256,7 @@
    "area": "bao"
   },
   {
-   "id": "c451",
+   "id": "c496",
    "deck": "fushi",
    "chapter": "英语口语准备（10 个必背话题）",
    "type": "面试",
@@ -5721,7 +6268,7 @@
    "area": "bao"
   },
   {
-   "id": "c452",
+   "id": "c497",
    "deck": "fushi",
    "chapter": "英语口语准备（10 个必背话题）",
    "type": "面试",
@@ -5733,7 +6280,7 @@
    "area": "bao"
   },
   {
-   "id": "c453",
+   "id": "c498",
    "deck": "fushi",
    "chapter": "英语口语准备（10 个必背话题）",
    "type": "面试",
@@ -5745,7 +6292,7 @@
    "area": "bao"
   },
   {
-   "id": "c454",
+   "id": "c499",
    "deck": "fushi",
    "chapter": "英语口语准备（10 个必背话题）",
    "type": "面试",
@@ -5757,7 +6304,7 @@
    "area": "bao"
   },
   {
-   "id": "c455",
+   "id": "c500",
    "deck": "fushi",
    "chapter": "英语口语准备（10 个必背话题）",
    "type": "面试",
@@ -5769,7 +6316,7 @@
    "area": "bao"
   },
   {
-   "id": "c456",
+   "id": "c501",
    "deck": "fushi",
    "chapter": "英语口语准备（10 个必背话题）",
    "type": "面试",
@@ -5781,7 +6328,7 @@
    "area": "bao"
   },
   {
-   "id": "c457",
+   "id": "c502",
    "deck": "fushi",
    "chapter": "英语口语准备（10 个必背话题）",
    "type": "面试",
@@ -5793,7 +6340,7 @@
    "area": "bao"
   },
   {
-   "id": "c458",
+   "id": "c503",
    "deck": "fushi",
    "chapter": "英语口语准备（10 个必背话题）",
    "type": "面试",

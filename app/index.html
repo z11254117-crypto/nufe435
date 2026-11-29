@@ -39,6 +39,10 @@
 
     <!-- 背诵 -->
     <section id="view-study">
+      <div id="drillBar" class="drill" hidden>
+        <span id="drillTitle"></span>
+        <button id="drillExit" type="button">退出</button>
+      </div>
       <div id="deckRow" class="chips" role="tablist" aria-label="题库选择"></div>
       <div class="study-top">
         <span id="studyMeta" class="meta"></span>
@@ -93,6 +97,7 @@
         <div class="exam-bar">
           <span id="examTimer" class="timer">--:--</span>
           <span id="examCount" class="meta"></span>
+          <button id="examPauseBtn" class="mini-btn" type="button">暂停</button>
           <button id="examSheetBtn" class="mini-btn" type="button">答题卡</button>
           <button id="examSubmit" class="mini-btn danger" type="button">交卷</button>
         </div>
@@ -111,6 +116,13 @@
           <button id="examNext" class="nav-btn" type="button">下一题</button>
         </div>
         <div id="examSheet" class="sheet-grid" hidden></div>
+        <div id="examPause" class="pause-panel" hidden>
+          <div class="pause-card">
+            <h3>已暂停</h3>
+            <p>计时已停止，离开多久都不算考试时间。点下面继续。</p>
+            <button id="examResume" class="primary-btn" type="button">继续考试</button>
+          </div>
+        </div>
       </div>
 
       <div id="examResult" hidden>
@@ -118,6 +130,7 @@
           <div class="score-ring"><b id="scoreNum">0</b><i>估算分 / 150</i></div>
           <div id="resultMeta" class="meta"></div>
         </div>
+        <div id="examReview" class="review" hidden></div>
         <div id="resultBody" class="result-body"></div>
         <div class="stage-nav">
           <button id="resultDone" class="nav-btn" type="button">完成，回考试首页</button>
@@ -140,6 +153,7 @@
         <button id="readerBack" class="back-btn" type="button">‹ 目录</button>
         <span id="readerPos" class="meta"></span>
         <span class="reader-acts">
+          <button id="readerDrill" class="mini-btn accent" type="button" hidden>练本章</button>
           <button id="readerPrev" class="mini-btn" type="button">上一节</button>
           <button id="readerNext" class="mini-btn" type="button">下一节</button>
         </span>
@@ -154,6 +168,10 @@
       <div class="rec-sec">
         <h3>不熟清单 <span id="weakCount" class="muted"></span></h3>
         <div id="weakList" class="weak-list"></div>
+      </div>
+      <div class="rec-sec">
+        <h3>错题本（按章） <span id="wrongCount" class="muted"></span></h3>
+        <div id="wrongChapters" class="weak-list"></div>
       </div>
       <div class="rec-sec">
         <h3>数据</h3>

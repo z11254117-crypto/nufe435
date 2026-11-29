@@ -203,6 +203,15 @@ const deckChapter = (title) => String(title || "").replace(/^[0-9.]+\s*/, "").re
 
 // 2.6 保险学原理 / 金融学 要点
 for (const f of files) {
+  if (/公式速记/.test(f)) {
+    let chapter = "公式";
+    for (const line of raw[f].split("\n")) {
+      if (/^### /.test(line)) { chapter = deckChapter(line.replace(/^### /, "")); continue; }
+      const mm = line.match(/^- \*\*(.+?)\*\*\s*[：:=]\s*(.+)$/);
+      if (mm) addCard("gongshi", chapter, "公式", mm[1], [mm[2].replace(/\*\*/g, "")]);
+    }
+    continue;
+  }
   const deck = /40-金融学/.test(f) ? "jinrong" : (/3[01]-保险学原理/.test(f) ? "yuanli" : null);
   if (!deck) continue;
   const lines = raw[f].split("\n");
@@ -273,6 +282,7 @@ for (const f of files) {
 for (const c of cards) {
   let area = "bao";
   if (c.deck === "jinrong") area = "jin";
+  else if (c.deck === "gongshi") area = /金融/.test(c.chapter) ? "jin" : "bao";
   else if (c.deck === "mingci" || c.deck === "jianda") area = /金融/.test(c.chapter) ? "jin" : "bao";
   else if (c.deck === "jisuan") area = /货币|利率|债券|国债|贴现|贴息|乘数|效用|现值|久期|缺口/.test(c.q) ? "jin" : "bao";
   else if (c.deck === "anli") area = /金融|监管|降准|银行|货币/.test(c.q) ? "jin" : "bao";
@@ -289,13 +299,14 @@ const DECK_META = {
   yuanli: { title: "保险原理", desc: "教材要点卡片" },
   jinrong:{ title: "金融学", desc: "黄达教材高频点" },
   zhenti: { title: "历年真题", desc: "2011/2012 原卷 + 回忆版" },
+  gongshi: { title: "公式速记", desc: "口算 / 通勤速刷" },
   fushi:  { title: "复试面试", desc: "面试题自测" },
 };
 const decks = Object.entries(DECK_META).map(([id, m]) => ({
   id, title: m.title, desc: m.desc, count: cards.filter((c) => c.deck === id).length,
 }));
 
-const META = { appName: "南财保险 · 435", subtitle: "南京财经大学 0255 保险专硕", version: "1.1.0", builtAt: new Date().toISOString().slice(0, 10), decks, parts, cardCount: cards.length, sectionCount: sections.length };
+const META = { appName: "南财保险 · 435", subtitle: "南京财经大学 0255 保险专硕", version: "1.2.0", builtAt: new Date().toISOString().slice(0, 10), decks, parts, cardCount: cards.length, sectionCount: sections.length };
 
 await mkdir(OUT_JSON, { recursive: true });
 await mkdir(APP_JS, { recursive: true });

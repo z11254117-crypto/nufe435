@@ -1,0 +1,17 @@
+import { createRequire } from "module";
+const require = createRequire("E:/DSH-home/profiles/desktop/node_modules/");
+const puppeteer = require("puppeteer-core");
+const browser = await puppeteer.launch({ executablePath: "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe", args: ["--no-sandbox"] });
+const page = await browser.newPage();
+await page.setViewport({ width: 390, height: 844, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+const errs = [];
+page.on("pageerror", (e) => errs.push(String(e).slice(0, 150)));
+await page.goto("https://z11254117-crypto.github.io/nufe435/app/", { waitUntil: "networkidle0", timeout: 25000 });
+await new Promise((r) => setTimeout(r, 900));
+const a = await page.evaluate(() => ({ tabs: document.querySelectorAll(".tab").length, chips: document.querySelectorAll(".chip").length }));
+await page.evaluate(() => document.querySelector('.tab[data-view="exam"]').click());
+await new Promise((r) => setTimeout(r, 400));
+const b = await page.evaluate(() => ({ home: !document.getElementById("examHome").hidden, full: !!document.getElementById("startFull") }));
+await page.screenshot({ path: "E:/xin/dshwork/nufe-insurance/app/.shots/50-pages-exam.png" });
+console.log(JSON.stringify({ a, b, errs: errs.slice(0, 4) }));
+await browser.close();

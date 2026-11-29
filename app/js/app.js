@@ -113,7 +113,8 @@ var el = {};
  "revealBtn","markRow","prevBtn","orderBtn","nextBtn","viewStudy","viewOutline","viewReader","viewRecords","outlineSearch","partList","outlineEmpty",
  "readerBack","readerPos","readerPrev","readerNext","readerBody","recStats","deckStats","weakList","weakCount","exportBtn","importBtn","resetBtn",
  "aboutText","searchSheet","searchInput","searchClose","searchHint","searchResults","importInput","toast","stage",
- "examHome","examSession","examResult","startFull","startQuick","examHistory","examHistoryCount","examTimer","examCount","examSheetBtn","examSubmit","examTag","examPts","examQ","examPrev","examNext","examSheet","scoreNum","resultMeta","resultBody","resultDone"].forEach(function (id) {
+ "examHome","examSession","examResult","startFull","startQuick","examHistory","examHistoryCount","examTimer","examCount","examSheetBtn","examSubmit","examTag","examPts","examQ","examPrev","examNext","examSheet","scoreNum","resultMeta","resultBody","resultDone",
+ "drillBar","drillTitle","drillExit","readerDrill","examPauseBtn","examPause","examResume","examReview","wrongChapters","wrongCount"].forEach(function (id) {
   el[id] = document.getElementById(id);
 });
 el.viewStudy = document.getElementById("view-study");
@@ -148,9 +149,39 @@ document.querySelectorAll(".tab").forEach(function (t) { t.addEventListener("cli
 function deckCards(id) { return CARDS.filter(function (c) { return c.deck === id; }); }
 function curDeck() { return DECK[store.deck] ? store.deck : DECK_ORDER[0]; }
 function curCards() { return deckCards(curDeck()); }
+function activeCards() {
+  if (store.custom && store.custom.ids) {
+    return store.custom.ids.map(function (id) { return CARD_BY_ID[id]; }).filter(Boolean);
+  }
+  return curCards();
+}
+function chapterCards(name) {
+  if (!name) return [];
+  var exact = CARDS.filter(function (c) { return c.chapter === name; });
+  if (exact.length) return exact;
+  return CARDS.filter(function (c) { return c.chapter && (c.chapter.indexOf(name) >= 0 || name.indexOf(c.chapter) >= 0); });
+}
+function chapterDrill(name) {
+  var list = chapterCards(name);
+  if (!list.length) { toast("本章暂无背诵卡，可读正文"); return; }
+  store.custom = { title: name, ids: list.map(function (c) { return c.id; }) };
+  store.order = "seq"; store.idx = 0; store.queue = []; save();
+  setView("study");
+  renderDecks(); renderCard();
+  toast("章节练习 · " + name + "：" + list.length + " 张");
+}
+function exitDrill() {
+  if (!store.custom) return;
+  store.custom = null; store.idx = 0; store.queue = []; save();
+  renderDecks(); renderCard();
+}
 
 function renderDecks() {
   el.deckRow.innerHTML = "";
+  el.drillBar.hidden = !store.custom;
+  if (store.custom) {
+    el.drillTitle.textContent = "章节练习 · " + store.custom.title + " · " + store.custom.ids.length + " 张";
+  }
   META.decks.forEach(function (d) {
     var list = deckCards(d.id);
     var ok = list.filter(function (c) { var m = store.marks[c.id]; return m && m.v === "ok"; }).length;
@@ -161,7 +192,8 @@ function renderDecks() {
     var pct = list.length ? Math.round(ok / list.length * 100) : 0;
     b.innerHTML = "<b>" + esc(d.title) + " · " + list.length + "</b><i>已会 " + ok + " · " + pct + "%</i>";
     b.addEventListener("click", function () {
-      if (store.deck === d.id) return;
+      if (store.deck === d.id && !store.custom) return;
+      store.custom = null;
       store.deck = d.id; store.idx = store.pos[d.id] || 0; store.queue = []; save();
       renderDecks(); renderCard();
     });
@@ -169,8 +201,8 @@ function renderDecks() {
 }
 
 function queue() {
-  if (store.order !== "random") return curCards();
-  var list = curCards();
+  if (store.order !== "random") return activeCards();
+  var list = activeCards();
   if (!store.queue || !store.queue.length) {
     var ids = list.map(function (c) { return c.id; });
     for (var i = ids.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)); var t = ids[i]; ids[i] = ids[j]; ids[j] = t; }
@@ -220,7 +252,7 @@ function renderCard() {
   el.revealBtn.hidden = false; el.markRow.hidden = true;
   el.revealBtn.textContent = "看答案";
   el.card.scrollTop = 0;
-  el.studyMeta.textContent = d.title + " · " + (c.chapter || "");
+  el.studyMeta.textContent = store.custom ? ("章节练习 · " + store.custom.title) : (d.title + " · " + (c.chapter || ""));
   el.studyPos.textContent = (store.idx + 1) + " / " + queue().length + (m ? " · " + markText(m.v) : "");
   el.orderBtn.textContent = store.order === "random" ? "随机" : "顺序";
   el.prevBtn.disabled = store.idx <= 0;
@@ -336,6 +368,11 @@ function openSection(i) {
   var s = SECTIONS[i];
   el.readerBody.innerHTML = "<h2>" + inline(s.title.replace(/★+/g, "")) + "</h2>" + md(s.md);
   el.readerPos.textContent = (i + 1) + " / " + SECTIONS.length + " · " + s.part;
+  var chName = s.title.replace(/^[0-9.]+\s*/, "").replace(/★+/g, "").trim();
+  var chList = chapterCards(chName);
+  el.readerDrill.hidden = !chList.length;
+  el.readerDrill.textContent = "练本章（" + chList.length + "）";
+  el.readerDrill.onclick = function () { chapterDrill(chName); };
   el.readerPrev.disabled = i <= 0; el.readerNext.disabled = i >= SECTIONS.length - 1;
   el.readerPrev.style.opacity = i <= 0 ? .4 : 1; el.readerNext.style.opacity = i >= SECTIONS.length - 1 ? .4 : 1;
   setView("reader");
@@ -381,6 +418,25 @@ function renderRecords() {
       setView("study"); renderDecks(); renderCard(); reveal();
     });
     el.weakList.appendChild(b);
+  });
+  var byCh = {}, wrongTotal = 0;
+  Object.keys(store.marks).forEach(function (id) {
+    var m = store.marks[id], c = CARD_BY_ID[id];
+    if (!c || !m || m.v === "ok") return;
+    wrongTotal++;
+    var o = byCh[c.chapter] || (byCh[c.chapter] = { bad: 0, fuzzy: 0 });
+    if (m.v === "bad") o.bad++; else o.fuzzy++;
+  });
+  el.wrongCount.textContent = wrongTotal ? "共 " + wrongTotal + " 张" : "";
+  el.wrongChapters.innerHTML = "";
+  var chs = Object.keys(byCh).sort(function (a, b) { return (byCh[b].bad * 2 + byCh[b].fuzzy) - (byCh[a].bad * 2 + byCh[a].fuzzy); }).slice(0, 12);
+  if (!chs.length) el.wrongChapters.innerHTML = "<p class=\"empty\">还没有错题。背的时候点「不会/模糊」，模考交卷后自评，这里会自动按章汇总。</p>";
+  chs.forEach(function (ch) {
+    var b = document.createElement("button");
+    b.type = "button"; b.className = "weak";
+    b.innerHTML = "<span class=\"wq\">" + esc(ch) + "</span><span class=\"wm bad\">不会 " + byCh[ch].bad + "</span><span class=\"wm fuzzy\">模糊 " + byCh[ch].fuzzy + "</span>";
+    b.addEventListener("click", function () { chapterDrill(ch); });
+    el.wrongChapters.appendChild(b);
   });
   el.aboutText.innerHTML = "题库 " + META.cardCount + " 张 · 章节 " + META.sectionCount + " 节 · 生成于 " + esc(META.builtAt) + "<br>全部内容离线存在本机，不上传；记录只保存在这台设备的浏览器里。";
 }
@@ -575,17 +631,22 @@ function fmtClock(sec) {
   var m = Math.floor(sec / 60), s = sec % 60;
   return (m < 10 ? "0" : "") + m + ":" + (s < 10 ? "0" : "") + s;
 }
+function isPaused(p) { return !!(p && p.pauseStart); }
+function elapsedMs(p) {
+  var end = p.pauseStart ? p.pauseStart : Date.now();
+  return end - p.startedAt - (p.pausedMs || 0);
+}
 function remainingSec(paper) {
-  return paper.minutes * 60 - Math.floor((Date.now() - paper.startedAt) / 1000);
+  return paper.minutes * 60 - Math.floor(elapsedMs(paper) / 1000);
 }
 function startExamClock() {
   stopExamClock();
-  if (!store.exam || store.exam.submitted) return;
+  if (!store.exam || store.exam.submitted || isPaused(store.exam)) return;
   tickExam();
   examClock = setInterval(tickExam, 1000);
 }
 function tickExam() {
-  if (!store.exam || store.exam.submitted || view !== "exam" || el.examSession.hidden) return;
+  if (!store.exam || store.exam.submitted || isPaused(store.exam) || view !== "exam" || el.examSession.hidden) return;
   var left = remainingSec(store.exam);
   el.examTimer.textContent = fmtClock(left);
   el.examTimer.classList.toggle("low", left <= 300);
@@ -626,6 +687,10 @@ function renderExamQuestion() {
   el.examPrev.style.opacity = el.examPrev.disabled ? .4 : 1;
   el.examNext.style.opacity = el.examNext.disabled ? .4 : 1;
   el.examTimer.textContent = fmtClock(remainingSec(p));
+  var paused = isPaused(p);
+  el.examPause.hidden = !paused;
+  el.examPauseBtn.textContent = paused ? "继续" : "暂停";
+  if (paused) stopExamClock();
   if (!el.examSheet.hidden) renderExamSheet();
 }
 function renderExamSheet() {
@@ -649,7 +714,9 @@ function submitExam(auto) {
   p.finishedAt = Date.now();
   stopExamClock();
   var s = scoreOf(p);
-  var rec = { id: "e" + p.startedAt, kind: p.kind, name: p.name, at: p.startedAt, usedSec: Math.floor((p.finishedAt - p.startedAt) / 1000),
+  var usedSec = Math.floor(elapsedMs(p) / 1000);
+  p.pauseStart = 0; p.pausedMs = p.pausedMs || 0;
+  var rec = { id: "e" + p.startedAt, kind: p.kind, name: p.name, at: p.startedAt, usedSec: usedSec,
     total: p.total, score: s.score, items: p.items, marks: p.marks };
   store.exams = store.exams || [];
   store.exams.unshift(rec);
@@ -667,6 +734,7 @@ function renderExamResult() {
   el.scoreNum.textContent = s.score;
   el.resultMeta.innerHTML = esc(rec.name) + " · " + new Date(rec.at).toLocaleString("zh-CN", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" }) +
     "<br>用时 " + fmtClock(rec.usedSec) + " · " + rec.items.length + " 题 · 满分 " + rec.total;
+  renderReview(rec);
   el.resultBody.innerHTML = "";
   rec.items.forEach(function (it) {
     var c = CARD_BY_ID[it.id] || { q: "（卡片已删除）", answer: [], detail: "", type: "", chapter: "" };
@@ -688,10 +756,41 @@ function renderExamResult() {
         rec.score = now.score;
         el.scoreNum.textContent = now.score;
         box.querySelectorAll(".rq-marks button").forEach(function (x) { x.dataset.on = x.dataset.m === b.dataset.m ? "1" : "0"; });
+        renderReview(rec);
         save(); renderDecks();
       });
     });
     el.resultBody.appendChild(box);
+  });
+}
+function renderReview(rec) {
+  if (!rec || !rec.items || !rec.items.length) { el.examReview.hidden = true; return; }
+  var byCh = {};
+  rec.items.forEach(function (it) {
+    var c = CARD_BY_ID[it.id];
+    var ch = c && c.chapter ? c.chapter : "其他";
+    var o = byCh[ch] || (byCh[ch] = { n: 0, pts: 0, got: 0 });
+    o.n++; o.pts += it.points;
+    var m = rec.marks[it.id];
+    o.got += m === "ok" ? it.points : (m === "fuzzy" ? it.points * 0.6 : 0);
+  });
+  var rows = Object.keys(byCh).map(function (k) {
+    return { ch: k, n: byCh[k].n, pts: byCh[k].pts, got: byCh[k].got, rate: byCh[k].pts ? byCh[k].got / byCh[k].pts : 0 };
+  }).sort(function (a, b) { return a.rate - b.rate; });
+  var weak = rows.filter(function (r) { return r.rate < 0.9; }).slice(0, 3).map(function (r) { return r.ch; });
+  var html = "<h3>复盘：按章节得分率</h3>";
+  rows.slice(0, 8).forEach(function (r) {
+    var pct = Math.round(r.rate * 100);
+    var cnt = chapterCards(r.ch).length;
+    html += "<div class='rev-row'><span class='rn'>" + esc(r.ch) + "</span><div class='bar'><i class='" + (pct < 60 ? "low" : "") + "' style='width:" + pct + "%'></i></div><em>" + pct + "%</em>" +
+      (cnt ? "<button data-ch='" + esc(r.ch) + "' type='button'>练</button>" : "") + "</div>";
+  });
+  if (weak.length) html += "<p class='rev-tip'>最该补的 " + weak.length + " 块：" + esc(weak.join(" / ")) + "</p>";
+  else if (rows.length) html += "<p class='rev-tip'>这份卷子得分率不错，保持！可以把「公式速记」再过一遍。</p>";
+  el.examReview.innerHTML = html;
+  el.examReview.hidden = false;
+  el.examReview.querySelectorAll("button[data-ch]").forEach(function (b) {
+    b.addEventListener("click", function () { chapterDrill(b.dataset.ch); });
   });
 }
 function renderExamHistory() {
@@ -708,6 +807,29 @@ function renderExamHistory() {
     el.examHistory.appendChild(b);
   });
 }
+function toggleExamPause() {
+  var p = store.exam;
+  if (!p || p.submitted) return;
+  if (isPaused(p)) {
+    p.pausedMs = (p.pausedMs || 0) + (Date.now() - p.pauseStart);
+    p.pauseStart = 0;
+    save();
+    el.examPause.hidden = true;
+    renderExamQuestion();
+    startExamClock();
+    toast("继续考试");
+  } else {
+    p.pauseStart = Date.now();
+    save();
+    stopExamClock();
+    renderExamQuestion();
+    el.examPause.hidden = false;
+    toast("已暂停，计时停止");
+  }
+}
+el.examPauseBtn.addEventListener("click", toggleExamPause);
+el.examResume.addEventListener("click", toggleExamPause);
+el.drillExit.addEventListener("click", exitDrill);
 el.startFull.addEventListener("click", function () { startExam("full"); });
 el.startQuick.addEventListener("click", function () { startExam("quick"); });
 el.examPrev.addEventListener("click", function () { if (store.exam && store.exam.idx > 0) { store.exam.idx--; save(); renderExamQuestion(); } });
