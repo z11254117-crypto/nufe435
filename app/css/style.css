@@ -264,9 +264,29 @@ main { flex: 1; display: flex; flex-direction: column; min-height: 0; }
 .rev-row button { flex: none; font-size: 11px; color: var(--accent); border: 1px solid var(--line); border-radius: 8px; padding: 3px 8px; background: var(--paper); }
 .rev-tip { margin: 8px 0 0; font-size: 11.5px; color: var(--ink-3); line-height: 1.7; }
 
+
+/* 教材视图 */
+#view-books { padding: 12px 14px 0; overflow-y: auto; }
+.books-intro { font-size: 12.5px; color: var(--ink-2); line-height: 1.75; background: var(--accent-soft); border: 1px solid var(--line); border-radius: 13px; padding: 11px 13px; margin-bottom: 12px; }
+.books-intro b { color: var(--accent); }
+.books { display: flex; flex-direction: column; gap: 12px; }
+.book { background: var(--paper-2); border: 1px solid var(--line); border-radius: 15px; overflow: hidden; }
+.book-head { padding: 13px 14px 10px; border-bottom: 1px solid var(--line); }
+.book-head h2 { margin: 0; font-size: 15.5px; line-height: 1.4; }
+.book-head p { margin: 4px 0 0; font-size: 11.5px; color: var(--ink-3); }
+.book-part { padding: 9px 14px 3px; font-size: 11px; letter-spacing: .3px; color: var(--gold); background: var(--gold-soft); border-bottom: 1px dashed var(--line); }
+.bch { display: flex; align-items: center; gap: 9px; width: 100%; text-align: left; padding: 9px 14px; border-bottom: 1px dashed var(--line); background: none; }
+.bch:last-child { border-bottom: 0; }
+.bch:active { background: var(--accent-soft); }
+.bch .bno { flex: none; width: 26px; height: 26px; border-radius: 8px; display: grid; place-items: center; font-size: 11.5px; font-weight: 700; color: var(--accent); background: var(--accent-soft); }
+.bch .bt2 { flex: 1; min-width: 0; font-size: 13px; line-height: 1.35; }
+.bch .bar { flex: none; width: 54px; height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; }
+.bch .bar i { display: block; height: 100%; border-radius: 3px; background: linear-gradient(90deg, var(--accent-2), var(--accent)); }
+.bch .bc { flex: none; width: 34px; text-align: right; font-size: 11px; color: var(--ink-3); font-variant-numeric: tabular-nums; }
+
 /* 底部导航 */
 .tabbar {
-  position: sticky; bottom: 0; z-index: 20; display: grid; grid-template-columns: repeat(4, 1fr);
+  position: sticky; bottom: 0; z-index: 20; display: grid; grid-template-columns: repeat(5, 1fr);
   border-top: 1px solid var(--line); background: color-mix(in srgb, var(--paper) 90%, transparent);
   backdrop-filter: blur(14px); padding: 5px 4px calc(4px + env(safe-area-inset-bottom));
 }

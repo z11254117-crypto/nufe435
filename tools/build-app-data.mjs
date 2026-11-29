@@ -257,6 +257,7 @@ for (const f of files) {
       if (it && year) {
         const q = it[2].replace(/\*\*/g, "").trim();
         if (q.length < 3) continue;
+        if (/^(先按|再按|最后补|用真题)/.test(q)) continue;
         addCard("zhenti", year + " 年", "真题", q, it[3] ? ["答案见 " + it[3].trim()] : [], "", { years: [Number(year)], group });
       }
     }
@@ -289,6 +290,57 @@ for (const c of cards) {
   c.area = area;
 }
 
+// ---------- 2.95 按初试参考书目打标签（孙祁祥《保险学》第七版 / 黄达《金融学（精编版）》第六版） ----------
+const BOOKMAP = JSON.parse(await readFile(join(ROOT, "data", "book-map.json"), "utf8"));
+const chapterTitle = {};
+BOOKMAP.books.forEach(function (b) { b.chapters.forEach(function (c) { chapterTitle[b.id + "-" + c.no] = c.title; }); });
+function firstRule(text, book) {
+  for (const r of BOOKMAP.rules) {
+    if (r.book !== book) continue;
+    if (r.kw.some(function (k) { return text.indexOf(k) >= 0; })) return r;
+  }
+  return null;
+}
+function scoreBook(text, book) {
+  let s = 0;
+  for (const r of BOOKMAP.rules) {
+    if (r.book !== book) continue;
+    for (const k of r.kw) if (text.indexOf(k) >= 0) s++;
+  }
+  return s;
+}
+for (const c of cards) {
+  const text = [c.q, (c.answer || []).join(" "), c.detail].join(" ");
+  let book = "", ch = 0;
+  if (c.deck === "yuanli") {
+    book = "sun";
+    const m = BOOKMAP.deckChapterMap[c.chapter];
+    ch = m && m.ch ? m.ch : 0;
+    if (!ch) { const r = firstRule(text, "sun"); ch = r ? r.ch : 0; }
+  } else if (c.deck === "jinrong") {
+    book = "huang";
+    const m = BOOKMAP.deckChapterMap[c.chapter];
+    ch = m && m.ch ? m.ch : 0;
+    if (!ch) { const r = firstRule(text, "huang"); ch = r ? r.ch : 0; }
+  } else {
+    const ss = scoreBook(text, "sun"), hs = scoreBook(text, "huang");
+    if (hs > ss) book = "huang";
+    else if (ss > hs) book = "sun";
+    else book = (c.deck === "jisuan" || c.deck === "gongshi") && /货币|银行|债券|利率|乘数|贴现|复利|年金|现值|汇率/.test(text) ? "huang" : "sun";
+    const r = firstRule(text, book);
+    ch = r ? r.ch : 0;
+    if (!ch) { const m2 = BOOKMAP.deckChapterMap[c.chapter]; if (m2 && m2.book === book) ch = m2.ch; }
+  }
+  if (book && ch > 0) { c.book = book; c.bn = ch; c.bt = chapterTitle[book + "-" + ch] || ""; }
+  else { c.book = ""; c.bn = 0; c.bt = ""; }
+}
+const bookStats = BOOKMAP.books.map(function (b) {
+  return { id: b.id, short: b.short, title: b.title, author: b.author, pub: b.pub,
+    chapters: b.chapters.map(function (ch) {
+      return { no: ch.no, title: ch.title, count: cards.filter(function (c) { return c.book === b.id && c.bn === ch.no; }).length };
+    }) };
+});
+
 // ---------- 3. 输出 ----------
 const DECK_META = {
   mingci: { title: "名词解释", desc: "100 条高频名解，4 分/题" },
@@ -306,7 +358,7 @@ const decks = Object.entries(DECK_META).map(([id, m]) => ({
   id, title: m.title, desc: m.desc, count: cards.filter((c) => c.deck === id).length,
 }));
 
-const META = { appName: "南财保险 · 435", subtitle: "南京财经大学 0255 保险专硕", version: "1.2.0", builtAt: new Date().toISOString().slice(0, 10), decks, parts, cardCount: cards.length, sectionCount: sections.length };
+const META = { appName: "南财保险 · 435", subtitle: "南京财经大学 0255 保险专硕", version: "1.3.0", builtAt: new Date().toISOString().slice(0, 10), decks, parts, books: bookStats, cardCount: cards.length, sectionCount: sections.length };
 
 await mkdir(OUT_JSON, { recursive: true });
 await mkdir(APP_JS, { recursive: true });

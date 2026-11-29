@@ -138,6 +138,15 @@
       </div>
     </section>
 
+    <!-- 教材 -->
+    <section id="view-books" hidden>
+      <div class="books-intro">
+        按初试参考书目整理：<b>孙祁祥《保险学》（第七版）</b> 与 <b>黄达《金融学（精编版）》（第六版）</b>。点任意一章，直接背这一章的卡。
+      </div>
+      <div id="bookList" class="books"></div>
+      <p class="muted" id="bookNote" style="padding:0 4px 90px"></p>
+    </section>
+
     <!-- 目录 -->
     <section id="view-outline" hidden>
       <div class="outline-head">
@@ -194,6 +203,10 @@
     <button class="tab" data-view="exam" aria-pressed="false" type="button">
       <svg viewBox="0 0 24 24"><path d="M7 3h10a2 2 0 012 2v14a2 2 0 01-2 2H7a2 2 0 01-2-2V5a2 2 0 012-2z"/><path d="M9 8h6M9 12h6M9 16h4"/></svg>
       <span>考试</span>
+    </button>
+    <button class="tab" data-view="books" aria-pressed="false" type="button">
+      <svg viewBox="0 0 24 24"><path d="M4 5.5A2.5 2.5 0 016.5 3H20v16H6.5A2.5 2.5 0 004 21.5z"/><path d="M8 7h8M8 11h6"/></svg>
+      <span>教材</span>
     </button>
     <button class="tab" data-view="outline" aria-pressed="false" type="button">
       <svg viewBox="0 0 24 24"><path d="M5 5h14M5 12h14M5 19h9"/></svg>

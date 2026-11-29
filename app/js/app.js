@@ -114,7 +114,7 @@ var el = {};
  "readerBack","readerPos","readerPrev","readerNext","readerBody","recStats","deckStats","weakList","weakCount","exportBtn","importBtn","resetBtn",
  "aboutText","searchSheet","searchInput","searchClose","searchHint","searchResults","importInput","toast","stage",
  "examHome","examSession","examResult","startFull","startQuick","examHistory","examHistoryCount","examTimer","examCount","examSheetBtn","examSubmit","examTag","examPts","examQ","examPrev","examNext","examSheet","scoreNum","resultMeta","resultBody","resultDone",
- "drillBar","drillTitle","drillExit","readerDrill","examPauseBtn","examPause","examResume","examReview","wrongChapters","wrongCount"].forEach(function (id) {
+ "drillBar","drillTitle","drillExit","readerDrill","viewBooks","bookList","bookNote","examPauseBtn","examPause","examResume","examReview","wrongChapters","wrongCount"].forEach(function (id) {
   el[id] = document.getElementById(id);
 });
 el.viewStudy = document.getElementById("view-study");
@@ -122,6 +122,7 @@ el.viewOutline = document.getElementById("view-outline");
 el.viewReader = document.getElementById("view-reader");
 el.viewRecords = document.getElementById("view-records");
 el.viewExam = document.getElementById("view-exam");
+el.viewBooks = document.getElementById("view-books");
 function el2(name, parent, cls, html) {
   var e = document.createElement(name);
   if (cls) e.className = cls;
@@ -137,10 +138,12 @@ function setView(v) {
   el.viewReader.hidden = v !== "reader";
   el.viewRecords.hidden = v !== "records";
   el.viewExam.hidden = v !== "exam";
+  el.viewBooks.hidden = v !== "books";
   document.querySelectorAll(".tab").forEach(function (t) { t.setAttribute("aria-pressed", String(t.dataset.view === (v === "reader" ? "outline" : v))); });
   if (v === "records") renderRecords();
   if (v === "outline") renderOutline();
   if (v === "exam") renderExam(); else stopExamClock();
+  if (v === "books") renderBooks();
   window.scrollTo(0, 0);
 }
 document.querySelectorAll(".tab").forEach(function (t) { t.addEventListener("click", function () { setView(t.dataset.view); }); });
@@ -232,8 +235,10 @@ function renderCard() {
   var d = DECK[c.deck] || { title: c.deck };
   var m = store.marks[c.id];
   el.cardTag.textContent = c.type || "卡片";
-  el.cardFreq.textContent = c.years && c.years.length ? c.years.join(" / ") : (c.deck === "zhenti" ? "" : "");
-  el.cardFreq.hidden = !(c.years && c.years.length);
+  var yrs = c.years && c.years.length ? c.years.join(" / ") : "";
+  var bookBadge = c.book ? ((c.book === "sun" ? "孙" : "黄") + "·第" + c.bn + "章") : "";
+  el.cardFreq.textContent = yrs || bookBadge;
+  el.cardFreq.hidden = !(yrs || bookBadge);
   el.cardQ.textContent = c.q;
   var ansHtml = "";
   if (c.answer && c.answer.length) {
@@ -308,6 +313,47 @@ el.stage.addEventListener("touchend", function (e) {
   if (dx < 0 && store.idx < queue().length - 1) { store.idx++; save(); renderCard(); }
   else if (dx > 0 && store.idx > 0) { store.idx--; save(); renderCard(); }
 }, { passive: true });
+
+/* ---------- 教材（按参考书目） ---------- */
+function bookCards(book, no) { return CARDS.filter(function (c) { return c.book === book && c.bn === no; }); }
+function startBookDrill(book, no, title) {
+  var list = bookCards(book, no);
+  if (!list.length) { toast("这一章暂时没有卡片，可先看正文"); return; }
+  var short = book === "sun" ? "孙" : "黄";
+  store.custom = { title: short + "·第" + no + "章 " + title, ids: list.map(function (c) { return c.id; }) };
+  store.order = "seq"; store.idx = 0; store.queue = []; save();
+  setView("study"); renderDecks(); renderCard();
+  toast("教材章节练习 · " + short + "第" + no + "章 · " + list.length + " 张");
+}
+function renderBooks() {
+  if (!META.books || !META.books.length) return;
+  el.bookList.innerHTML = "";
+  META.books.forEach(function (b) {
+    var box = document.createElement("div");
+    box.className = "book";
+    var total = b.chapters.reduce(function (s, c) { return s + c.count; }, 0);
+    box.innerHTML = "<div class='book-head'><h2>" + esc(b.title) + "</h2><p>" + esc(b.author) + " · " + esc(b.pub) + " · 本章卡片合计 " + total + " 张</p></div>";
+    var parts = b.parts || [{ name: "", chs: b.chapters.map(function (c) { return c.no; }) }];
+    parts.forEach(function (p) {
+      if (p.name) { var ph = document.createElement("div"); ph.className = "book-part"; ph.textContent = p.name; box.appendChild(ph); }
+      p.chs.forEach(function (no) {
+        var ch = b.chapters.filter(function (c) { return c.no === no; })[0];
+        if (!ch) return;
+        var ids = bookCards(b.id, no).map(function (c) { return c.id; });
+        var ok = ids.filter(function (id) { var m = store.marks[id]; return m && m.v === "ok"; }).length;
+        var pct = ids.length ? Math.round(ok / ids.length * 100) : 0;
+        var row = document.createElement("button");
+        row.type = "button"; row.className = "bch";
+        row.innerHTML = "<span class='bno'>" + ch.no + "</span><span class='bt2'>" + esc(ch.title) + "</span>" +
+          "<span class='bar'><i style='width:" + pct + "%'></i></span><span class='bc'>" + ids.length + "</span>";
+        row.addEventListener("click", function () { startBookDrill(b.id, ch.no, ch.title); });
+        box.appendChild(row);
+      });
+    });
+    el.bookList.appendChild(box);
+  });
+  el.bookNote.textContent = "章名依据：孙祁祥《保险学》（第七版，北大社 2021）六篇二十四章；黄达《金融学（精编版）》（第六版，人大社 2024）四篇十八章。若你手上版次页码不同，按章名对应即可；面试题、行业热点等不归属教材章节的卡片放在各自题库里。";
+}
 
 /* ---------- 目录 ---------- */
 var partsIndex = [];
