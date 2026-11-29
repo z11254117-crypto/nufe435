@@ -112,13 +112,15 @@ var el = {};
 ["subtitle","searchBtn","fontBtn","themeBtn","deckRow","studyMeta","studyPos","randomBtn","card","cardTag","cardFreq","cardQ","cardAns","cardDetail",
  "revealBtn","markRow","prevBtn","orderBtn","nextBtn","viewStudy","viewOutline","viewReader","viewRecords","outlineSearch","partList","outlineEmpty",
  "readerBack","readerPos","readerPrev","readerNext","readerBody","recStats","deckStats","weakList","weakCount","exportBtn","importBtn","resetBtn",
- "aboutText","searchSheet","searchInput","searchClose","searchHint","searchResults","importInput","toast","stage"].forEach(function (id) {
+ "aboutText","searchSheet","searchInput","searchClose","searchHint","searchResults","importInput","toast","stage",
+ "examHome","examSession","examResult","startFull","startQuick","examHistory","examHistoryCount","examTimer","examCount","examSheetBtn","examSubmit","examTag","examPts","examQ","examPrev","examNext","examSheet","scoreNum","resultMeta","resultBody","resultDone"].forEach(function (id) {
   el[id] = document.getElementById(id);
 });
 el.viewStudy = document.getElementById("view-study");
 el.viewOutline = document.getElementById("view-outline");
 el.viewReader = document.getElementById("view-reader");
 el.viewRecords = document.getElementById("view-records");
+el.viewExam = document.getElementById("view-exam");
 function el2(name, parent, cls, html) {
   var e = document.createElement(name);
   if (cls) e.className = cls;
@@ -133,9 +135,11 @@ function setView(v) {
   el.viewOutline.hidden = v !== "outline";
   el.viewReader.hidden = v !== "reader";
   el.viewRecords.hidden = v !== "records";
+  el.viewExam.hidden = v !== "exam";
   document.querySelectorAll(".tab").forEach(function (t) { t.setAttribute("aria-pressed", String(t.dataset.view === (v === "reader" ? "outline" : v))); });
   if (v === "records") renderRecords();
   if (v === "outline") renderOutline();
+  if (v === "exam") renderExam(); else stopExamClock();
   window.scrollTo(0, 0);
 }
 document.querySelectorAll(".tab").forEach(function (t) { t.addEventListener("click", function () { setView(t.dataset.view); }); });
@@ -489,6 +493,229 @@ function doSearch(raw) {
   }
 }
 
+/* ---------- 模拟考试 ---------- */
+var EXAM_DEFS = {
+  full: { name: "全真模拟", minutes: 180, parts: [
+    { deck: "mingci", n: 5, pts: 4, ratio: { bao: 3, jin: 2 } },
+    { deck: "jianda", n: 5, pts: 6, ratio: { bao: 3, jin: 2 } },
+    { deck: "anli", n: 3, pts: 10, ratio: { bao: 2, jin: 1 } },
+    { deck: "jisuan", n: 4, pts: 10, ratio: { bao: 2, jin: 2 } },
+    { deck: "lunshu", n: 3, pts: 10, ratio: { bao: 2, jin: 1 } }
+  ] },
+  quick: { name: "快速自测", minutes: 40, parts: [
+    { deck: "mingci", n: 3, pts: 4 },
+    { deck: "jianda", n: 3, pts: 6 },
+    { deck: "jisuan", n: 2, pts: 10 },
+    { deck: "lunshu", n: 2, pts: 10 }
+  ] }
+};
+var examClock = null;
+
+function cardWeight(c) {
+  var m = store.marks[c.id];
+  if (!m) return 3;
+  if (m.v === "bad") return 6;
+  if (m.v === "fuzzy") return 4;
+  return 1;
+}
+function pickFrom(pool, n) {
+  var arr = pool.slice(), out = [];
+  while (out.length < n && arr.length) {
+    var total = 0, i;
+    for (i = 0; i < arr.length; i++) total += cardWeight(arr[i]);
+    var r = Math.random() * total, idx = arr.length - 1;
+    for (i = 0; i < arr.length; i++) { r -= cardWeight(arr[i]); if (r <= 0) { idx = i; break; } }
+    out.push(arr.splice(idx, 1)[0]);
+  }
+  return out;
+}
+function buildPaper(kind) {
+  var def = EXAM_DEFS[kind], items = [], no = 0;
+  def.parts.forEach(function (p) {
+    var pool = CARDS.filter(function (c) { return c.deck === p.deck; });
+    var chosen = [];
+    if (p.ratio) {
+      chosen = pickFrom(pool.filter(function (c) { return c.area !== "jin"; }), p.ratio.bao || 0)
+        .concat(pickFrom(pool.filter(function (c) { return c.area === "jin"; }), p.ratio.jin || 0));
+      if (chosen.length < p.n) {
+        chosen = chosen.concat(pickFrom(pool.filter(function (c) { return chosen.indexOf(c) < 0; }), p.n - chosen.length));
+      }
+    } else {
+      chosen = pickFrom(pool, p.n);
+    }
+    chosen.forEach(function (c) { no++; items.push({ id: c.id, points: p.pts, no: no }); });
+  });
+  return { kind: kind, name: def.name, minutes: def.minutes, total: items.reduce(function (s, x) { return s + x.points; }, 0),
+    items: items, startedAt: Date.now(), idx: 0, marks: {}, submitted: false, finishedAt: 0 };
+}
+function paperCards(paper) {
+  return paper.items.map(function (it) {
+    var c = CARD_BY_ID[it.id] || { q: "（卡片已删除）", answer: [], detail: "" };
+    return { it: it, c: c };
+  });
+}
+function scoreOf(paper) {
+  var s = 0;
+  paper.items.forEach(function (it) {
+    var m = paper.marks[it.id];
+    if (m === "ok") s += it.points;
+    else if (m === "fuzzy") s += it.points * 0.6;
+  });
+  var total = paper.total || 150;
+  return { score: Math.round(s), total: total };
+}
+function showExamPanel(which) {
+  el.examHome.hidden = which !== "home";
+  el.examSession.hidden = which !== "session";
+  el.examResult.hidden = which !== "result";
+}
+function stopExamClock() { if (examClock) { clearInterval(examClock); examClock = null; } }
+function fmtClock(sec) {
+  sec = Math.max(0, sec);
+  var m = Math.floor(sec / 60), s = sec % 60;
+  return (m < 10 ? "0" : "") + m + ":" + (s < 10 ? "0" : "") + s;
+}
+function remainingSec(paper) {
+  return paper.minutes * 60 - Math.floor((Date.now() - paper.startedAt) / 1000);
+}
+function startExamClock() {
+  stopExamClock();
+  if (!store.exam || store.exam.submitted) return;
+  tickExam();
+  examClock = setInterval(tickExam, 1000);
+}
+function tickExam() {
+  if (!store.exam || store.exam.submitted || view !== "exam" || el.examSession.hidden) return;
+  var left = remainingSec(store.exam);
+  el.examTimer.textContent = fmtClock(left);
+  el.examTimer.classList.toggle("low", left <= 300);
+  if (left <= 0) submitExam(true);
+}
+function renderExam() {
+  if (store.exam && !store.exam.submitted) {
+    showExamPanel("session");
+    renderExamQuestion();
+    startExamClock();
+  } else {
+    stopExamClock();
+    showExamPanel("home");
+    renderExamHistory();
+  }
+}
+function startExam(kind) {
+  if (store.exam && !store.exam.submitted && !confirm("已有未交卷的试卷，重新开始会丢弃它。继续？")) return;
+  store.exam = buildPaper(kind);
+  save();
+  showExamPanel("session");
+  renderExamQuestion();
+  startExamClock();
+}
+function renderExamQuestion() {
+  var p = store.exam;
+  if (!p || p.submitted) return;
+  var list = paperCards(p);
+  if (p.idx < 0) p.idx = 0;
+  if (p.idx >= list.length) p.idx = list.length - 1;
+  var cur = list[p.idx];
+  el.examTag.textContent = (cur.c.type || "题") + " · " + (cur.c.chapter || "");
+  el.examPts.textContent = cur.it.points + " 分 · 第 " + cur.it.no + " 题";
+  el.examQ.textContent = cur.c.q;
+  el.examCount.textContent = (p.idx + 1) + " / " + list.length;
+  el.examPrev.disabled = p.idx <= 0;
+  el.examNext.disabled = p.idx >= list.length - 1;
+  el.examPrev.style.opacity = el.examPrev.disabled ? .4 : 1;
+  el.examNext.style.opacity = el.examNext.disabled ? .4 : 1;
+  el.examTimer.textContent = fmtClock(remainingSec(p));
+  if (!el.examSheet.hidden) renderExamSheet();
+}
+function renderExamSheet() {
+  var p = store.exam;
+  if (!p) return;
+  el.examSheet.innerHTML = "";
+  p.items.forEach(function (it, i) {
+    var b = document.createElement("button");
+    b.type = "button";
+    b.textContent = String(i + 1);
+    b.className = i === p.idx ? "cur" : (p.marks[it.id] ? "done" : "");
+    b.addEventListener("click", function () { p.idx = i; save(); renderExamQuestion(); });
+    el.examSheet.appendChild(b);
+  });
+}
+function submitExam(auto) {
+  var p = store.exam;
+  if (!p || p.submitted) return;
+  if (!auto && !confirm("确认交卷？交卷后逐题对答案并自评。")) return;
+  p.submitted = true;
+  p.finishedAt = Date.now();
+  stopExamClock();
+  var s = scoreOf(p);
+  var rec = { id: "e" + p.startedAt, kind: p.kind, name: p.name, at: p.startedAt, usedSec: Math.floor((p.finishedAt - p.startedAt) / 1000),
+    total: p.total, score: s.score, items: p.items, marks: p.marks };
+  store.exams = store.exams || [];
+  store.exams.unshift(rec);
+  store.exams = store.exams.slice(0, 30);
+  store.lastExamId = rec.id;
+  save();
+  renderExamResult();
+  if (auto) toast("时间到，已自动交卷");
+}
+function renderExamResult() {
+  var rec = (store.exams || []).filter(function (e) { return e.id === store.lastExamId; })[0] || (store.exams || [])[0];
+  if (!rec) { renderExam(); return; }
+  showExamPanel("result");
+  var s = scoreOf({ items: rec.items, marks: rec.marks, total: rec.total });
+  el.scoreNum.textContent = s.score;
+  el.resultMeta.innerHTML = esc(rec.name) + " · " + new Date(rec.at).toLocaleString("zh-CN", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" }) +
+    "<br>用时 " + fmtClock(rec.usedSec) + " · " + rec.items.length + " 题 · 满分 " + rec.total;
+  el.resultBody.innerHTML = "";
+  rec.items.forEach(function (it) {
+    var c = CARD_BY_ID[it.id] || { q: "（卡片已删除）", answer: [], detail: "", type: "", chapter: "" };
+    var box = document.createElement("div");
+    box.className = "rq";
+    var ansHtml = "";
+    if (c.answer && c.answer.length) ansHtml = "<ol>" + c.answer.map(function (a) { return "<li>" + inline(a) + "</li>"; }).join("") + "</ol>";
+    else if (c.detail) ansHtml = md(c.detail);
+    box.innerHTML = "<div class='rq-head'><b>" + it.no + "</b>" + esc(c.type || "") + " · " + esc(c.chapter || "") + " · " + it.points + " 分</div>" +
+      "<div class='rq-q'>" + esc(c.q) + "</div>" +
+      "<div class='rq-ans'>" + ansHtml + (c.answer && c.answer.length && c.detail ? "<details class='detail'><summary>详解</summary>" + md(c.detail) + "</details>" : "") + "</div>" +
+      "<div class='rq-marks'><button data-m='bad' class='bad' type='button'>不会</button><button data-m='fuzzy' class='fuzzy' type='button'>模糊</button><button data-m='ok' class='ok' type='button'>会了</button></div>";
+    box.querySelectorAll(".rq-marks button").forEach(function (b) {
+      if (rec.marks[it.id] === b.dataset.m) b.dataset.on = "1";
+      b.addEventListener("click", function () {
+        rec.marks[it.id] = b.dataset.m;
+        store.marks[it.id] = { v: b.dataset.m, t: Date.now() };
+        var now = scoreOf({ items: rec.items, marks: rec.marks, total: rec.total });
+        rec.score = now.score;
+        el.scoreNum.textContent = now.score;
+        box.querySelectorAll(".rq-marks button").forEach(function (x) { x.dataset.on = x.dataset.m === b.dataset.m ? "1" : "0"; });
+        save(); renderDecks();
+      });
+    });
+    el.resultBody.appendChild(box);
+  });
+}
+function renderExamHistory() {
+  var list = store.exams || [];
+  el.examHistoryCount.textContent = list.length ? "共 " + list.length + " 次" : "";
+  el.examHistory.innerHTML = "";
+  if (!list.length) { el.examHistory.innerHTML = "<p class='empty'>还没有做过试卷。点上面的按钮开始第一套。</p>"; return; }
+  list.forEach(function (rec) {
+    var b = document.createElement("button");
+    b.type = "button"; b.className = "exrow";
+    b.innerHTML = "<b>" + rec.score + "</b><span>" + esc(rec.name) + " · " + rec.items.length + " 题</span><i>" +
+      new Date(rec.at).toLocaleDateString("zh-CN") + "</i>";
+    b.addEventListener("click", function () { store.lastExamId = rec.id; save(); renderExamResult(); });
+    el.examHistory.appendChild(b);
+  });
+}
+el.startFull.addEventListener("click", function () { startExam("full"); });
+el.startQuick.addEventListener("click", function () { startExam("quick"); });
+el.examPrev.addEventListener("click", function () { if (store.exam && store.exam.idx > 0) { store.exam.idx--; save(); renderExamQuestion(); } });
+el.examNext.addEventListener("click", function () { var n = store.exam ? store.exam.items.length : 0; if (store.exam && store.exam.idx < n - 1) { store.exam.idx++; save(); renderExamQuestion(); } });
+el.examSubmit.addEventListener("click", function () { submitExam(false); });
+el.examSheetBtn.addEventListener("click", function () { el.examSheet.hidden = !el.examSheet.hidden; if (!el.examSheet.hidden) renderExamSheet(); });
+el.resultDone.addEventListener("click", function () { store.exam = null; save(); renderExam(); });
+
 /* ---------- 设置：字号/主题 ---------- */
 function applyFs() { document.documentElement.style.setProperty("--fs", FS[store.fs] + "px"); }
 function applyTheme() { document.documentElement.setAttribute("data-theme", store.theme); }
@@ -513,6 +740,14 @@ function toast(msg) {
 /* ---------- 键盘（桌面调试） ---------- */
 document.addEventListener("keydown", function (e) {
   if (el.searchSheet.hidden === false) { if (e.key === "Escape") closeSearch(); return; }
+  if (view === "exam") {
+    var inSession = !el.examSession.hidden;
+    if (inSession) {
+      if (e.key === "ArrowRight") el.examNext.click();
+      if (e.key === "ArrowLeft") el.examPrev.click();
+    }
+    return;
+  }
   if (view !== "study") return;
   if (e.key === "ArrowRight") el.nextBtn.click();
   if (e.key === "ArrowLeft") el.prevBtn.click();

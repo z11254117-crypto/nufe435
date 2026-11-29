@@ -269,6 +269,16 @@ for (const f of files) {
   }
 }
 
+// ---------- 2.9 给卡片打「保险 / 金融」标签（组卷按真题 3:2 配比用） ----------
+for (const c of cards) {
+  let area = "bao";
+  if (c.deck === "jinrong") area = "jin";
+  else if (c.deck === "mingci" || c.deck === "jianda") area = /金融/.test(c.chapter) ? "jin" : "bao";
+  else if (c.deck === "jisuan") area = /货币|利率|债券|国债|贴现|贴息|乘数|效用|现值|久期|缺口/.test(c.q) ? "jin" : "bao";
+  else if (c.deck === "anli") area = /金融|监管|降准|银行|货币/.test(c.q) ? "jin" : "bao";
+  c.area = area;
+}
+
 // ---------- 3. 输出 ----------
 const DECK_META = {
   mingci: { title: "名词解释", desc: "100 条高频名解，4 分/题" },
@@ -285,7 +295,7 @@ const decks = Object.entries(DECK_META).map(([id, m]) => ({
   id, title: m.title, desc: m.desc, count: cards.filter((c) => c.deck === id).length,
 }));
 
-const META = { appName: "南财保险 · 435", subtitle: "南京财经大学 0255 保险专硕", builtAt: new Date().toISOString().slice(0, 10), decks, parts, cardCount: cards.length, sectionCount: sections.length };
+const META = { appName: "南财保险 · 435", subtitle: "南京财经大学 0255 保险专硕", version: "1.1.0", builtAt: new Date().toISOString().slice(0, 10), decks, parts, cardCount: cards.length, sectionCount: sections.length };
 
 await mkdir(OUT_JSON, { recursive: true });
 await mkdir(APP_JS, { recursive: true });

@@ -74,6 +74,57 @@
       </div>
     </section>
 
+    <!-- 考试 -->
+    <section id="view-exam" hidden>
+      <div id="examHome">
+        <div class="exam-hero">
+          <h2>模拟考试</h2>
+          <p>按 435 真题结构组卷：名解 5 · 简答 5 · 案例 3 · 计算 4 · 论述 3，共 150 分 / 180 分钟。考试中不出答案，交卷后统一对答案、自评、出估分。</p>
+          <button id="startFull" class="primary-btn" type="button">开始全真模拟（180 分钟）</button>
+          <button id="startQuick" class="ghost-wide" type="button">快速自测（10 题 / 40 分钟）</button>
+        </div>
+        <div class="rec-sec">
+          <h3>历史试卷 <span id="examHistoryCount" class="muted"></span></h3>
+          <div id="examHistory" class="exam-history"></div>
+        </div>
+      </div>
+
+      <div id="examSession" hidden>
+        <div class="exam-bar">
+          <span id="examTimer" class="timer">--:--</span>
+          <span id="examCount" class="meta"></span>
+          <button id="examSheetBtn" class="mini-btn" type="button">答题卡</button>
+          <button id="examSubmit" class="mini-btn danger" type="button">交卷</button>
+        </div>
+        <div class="stage">
+          <div class="card exam-card">
+            <div class="card-head">
+              <span id="examTag" class="tag"></span>
+              <span id="examPts" class="freq"></span>
+            </div>
+            <div id="examQ" class="q"></div>
+            <p class="exam-hint">考试中不显示答案；交卷后逐题对答案并自评（会 / 模糊 / 不会），自动出估分。</p>
+          </div>
+        </div>
+        <div class="stage-nav">
+          <button id="examPrev" class="nav-btn" type="button">上一题</button>
+          <button id="examNext" class="nav-btn" type="button">下一题</button>
+        </div>
+        <div id="examSheet" class="sheet-grid" hidden></div>
+      </div>
+
+      <div id="examResult" hidden>
+        <div class="result-head">
+          <div class="score-ring"><b id="scoreNum">0</b><i>估算分 / 150</i></div>
+          <div id="resultMeta" class="meta"></div>
+        </div>
+        <div id="resultBody" class="result-body"></div>
+        <div class="stage-nav">
+          <button id="resultDone" class="nav-btn" type="button">完成，回考试首页</button>
+        </div>
+      </div>
+    </section>
+
     <!-- 目录 -->
     <section id="view-outline" hidden>
       <div class="outline-head">
@@ -121,6 +172,10 @@
     <button class="tab" data-view="study" aria-pressed="true" type="button">
       <svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8 9h8M8 13h8M8 17h4"/></svg>
       <span>背诵</span>
+    </button>
+    <button class="tab" data-view="exam" aria-pressed="false" type="button">
+      <svg viewBox="0 0 24 24"><path d="M7 3h10a2 2 0 012 2v14a2 2 0 01-2 2H7a2 2 0 01-2-2V5a2 2 0 012-2z"/><path d="M9 8h6M9 12h6M9 16h4"/></svg>
+      <span>考试</span>
     </button>
     <button class="tab" data-view="outline" aria-pressed="false" type="button">
       <svg viewBox="0 0 24 24"><path d="M5 5h14M5 12h14M5 19h9"/></svg>
